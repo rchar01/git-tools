@@ -4,9 +4,11 @@ set -eu
 ROOT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)"
 GIT_TOOLS="$ROOT_DIR/bin/git-tools"
 REPO="${TMPDIR:-/tmp}/git-tools-smoke-test-$$"
+SKILLS_TEST_DIR="${TMPDIR:-/tmp}/git-tools-skills-test-$$"
 
 cleanup() {
   rm -rf "$REPO"
+  rm -rf "$SKILLS_TEST_DIR"
 }
 
 trap cleanup EXIT HUP INT TERM
@@ -45,3 +47,9 @@ test -e "$REPO/.gitmessage"
 test ! -e "$REPO/.git/hooks/pre-commit"
 test ! -e "$REPO/.git/hooks/commit-msg"
 test ! -e "$REPO/.gitmessage"
+
+SKILLS_DIR="$SKILLS_TEST_DIR" "$ROOT_DIR/scripts/install-skill" >/dev/null
+test -e "$SKILLS_TEST_DIR/git-commit-guidance/SKILL.md"
+
+SKILLS_DIR="$SKILLS_TEST_DIR" "$ROOT_DIR/scripts/uninstall-skill" >/dev/null
+test ! -e "$SKILLS_TEST_DIR/git-commit-guidance"

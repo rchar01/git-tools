@@ -12,6 +12,7 @@ and checking the setup.
 - Enforce structured commit messages with a `commit-msg` hook.
 - Provide a reusable commit message template.
 - Install hooks globally, per repository, or by copying into `.git/hooks`.
+- Ship installable agent guidance for safe Git commit commands.
 - Run a local diagnostic check with `bin/doctor`.
 - Run sample validator tests with `bin/test-commit-msg`.
 
@@ -47,6 +48,12 @@ git-tools/
 │   ├── doctor
 │   ├── test-commit-msg
 │   └── test-smoke
+├── scripts/
+│   ├── install-skill
+│   └── uninstall-skill
+├── skills/
+│   └── git-commit-guidance/
+│       └── SKILL.md
 ├── templates/
 │   └── gitmessage
 ├── config/
@@ -179,6 +186,27 @@ default:
 
 Use `--no-template` with `install-hooks` to install only hooks.
 
+### Agent commit skill
+
+Install the bundled `git-commit-guidance` skill when you want agents to have
+global guidance for hook-friendly `git commit` commands and body wrapping:
+
+```sh
+make install-skill
+```
+
+Install into a custom skill directory:
+
+```sh
+SKILLS_DIR=/path/to/skills make install-skill
+```
+
+Remove it later:
+
+```sh
+make uninstall-skill
+```
+
 ## Uninstall
 
 Remove global linked hook and gitmessage configuration:
@@ -277,6 +305,10 @@ Body rules:
 - The body should explain why the change is needed, not just what changed.
 - Leading and trailing blank lines are ignored, matching Git's cleanup of
   editor/template padding around the commit message.
+- When using `git commit -m`, pass a wrapped body as one body `-m` argument with
+  literal newlines. Git treats repeated body `-m` flags as separate paragraphs.
+- Do not use one `-m` per wrapped body line; use one multi-line body `-m` or
+  `git commit -F -` with a heredoc.
 
 Footer rules:
 
@@ -346,6 +378,8 @@ Useful targets:
 - `make test` runs the commit-message validator fixtures.
 - `make lint` checks shell script syntax with `sh -n`.
 - `make smoke-test` checks copy install and uninstall flows in a temporary repo.
+- `make install-skill` installs the `git-commit-guidance` skill.
+- `make uninstall-skill` removes the `git-commit-guidance` skill.
 - `make verify` runs `lint`, `test`, and `smoke-test`.
 
 The Makefile is a thin task runner. Test logic lives in scripts under `bin/`,

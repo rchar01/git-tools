@@ -19,6 +19,8 @@
 - `hooks/pre-commit` and `hooks/commit-msg` are source hooks for linked installs and copy installs.
 - `lib/git_tools/commit_msg_check.py` owns commit message validation rules.
 - `templates/gitmessage` is copied to repo `.gitmessage` by `--gitmessage --local --copy`.
+- `skills/git-commit-guidance/SKILL.md` is the installable global commit workflow skill for agents.
+- `scripts/install-skill` and `scripts/uninstall-skill` manage the global skill install.
 - `bin/test-commit-msg` and `bin/test-smoke` contain test logic; the `Makefile` is intentionally a thin task runner.
 - `.forgejo/workflows/verify.yml` runs `make verify` for Forgejo Actions CI.
 
@@ -27,6 +29,8 @@
 - Run all checks before handoff: `make verify`.
 - Run commit message fixture tests: `make test` or `bin/test-commit-msg`.
 - Run installer smoke test: `make smoke-test` or `bin/test-smoke`.
+- Install the commit guidance skill: `make install-skill`.
+- Remove the commit guidance skill: `make uninstall-skill`.
 - Check shell syntax only: `make lint`.
 - Show available Make targets: `make help`.
 
@@ -53,4 +57,5 @@
 
 - Update `README.md` when install flags, hook behavior, Make targets, or test workflows change.
 - Update `NEWS.md` and `CHANGELOG.md` for release-visible changes.
+- Update `skills/git-commit-guidance/SKILL.md` when repository commit workflow guidance changes.
 - Keep `templates/gitmessage` and the repo-local `.gitmessage` in sync after template edits by running `bin/git-tools --gitmessage --local --copy`.

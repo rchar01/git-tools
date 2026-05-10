@@ -25,6 +25,8 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Added `bin/test-smoke` for copied install/uninstall smoke testing.
 - Added `Makefile` targets for help, lint, tests, smoke tests, verification,
   and cleanup.
+- Added installable `git-commit-guidance` skill and install/uninstall scripts
+  for agent commit workflows.
 - Added Forgejo Actions CI to run `make verify`.
 - Added README documentation for installation modes, commit message rules,
   testing, and adding fixtures.

@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+set -eu
+
+SKILLS_DIR="${SKILLS_DIR:-$HOME/.agents/skills}"
+SKILL_NAME="git-commit-guidance"
+TARGET_DIR="$SKILLS_DIR/$SKILL_NAME"
+
+rm -rf "$TARGET_DIR"
+printf '%s\n' "$TARGET_DIR"

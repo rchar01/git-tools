@@ -1,0 +1,14 @@
+#!/usr/bin/env sh
+set -eu
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
+ROOT_DIR="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd -P)"
+SKILLS_DIR="${SKILLS_DIR:-$HOME/.agents/skills}"
+SKILL_NAME="git-commit-guidance"
+SOURCE_DIR="$ROOT_DIR/skills/$SKILL_NAME"
+TARGET_DIR="$SKILLS_DIR/$SKILL_NAME"
+
+mkdir -p "$SKILLS_DIR"
+rm -rf "$TARGET_DIR"
+cp -R "$SOURCE_DIR" "$TARGET_DIR"
+printf '%s\n' "$TARGET_DIR"
