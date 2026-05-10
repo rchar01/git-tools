@@ -39,6 +39,7 @@
 - Copy mode must not change `core.hooksPath`; warn if it is set because `.git/hooks` may not run.
 - Copied gitmessage installs with `git config --local commit.template .gitmessage`.
 - Copy install must refuse to overwrite unmanaged hooks; managed files contain an `Installed by git-tools` marker.
+- Copy install may replace the legacy unmarked git-tools `pre-commit` hook that only runs the default Gitleaks command.
 - Copied `commit-msg` hooks call the validator from this checkout, so moving the checkout requires reinstalling.
 
 ## Commit Message Fixtures

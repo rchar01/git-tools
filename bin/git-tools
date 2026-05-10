@@ -59,6 +59,12 @@ require_local_repo() {
 require_overwritable_hook() {
   target="$1"
 
+  case "$target" in
+    */pre-commit)
+      is_legacy_pre_commit_hook "$target" && return 0
+      ;;
+  esac
+
   if [ -e "$target" ] && ! has_marker "$target"; then
     echo "error: refusing to overwrite existing hook: $target" >&2
     echo "remove it first or use linked mode without --copy" >&2
@@ -70,6 +76,19 @@ has_marker() {
   target="$1"
 
   grep -q "$MARKER" "$target" || grep -q "$OLD_MARKER" "$target"
+}
+
+is_legacy_pre_commit_hook() {
+  target="$1"
+
+  [ -f "$target" ] || return 1
+
+  {
+    IFS= read -r line1 || return 1
+    IFS= read -r line2 || return 1
+    IFS= read -r line3 && return 1
+    [ "$line1" = "#!/bin/sh" ] && [ "$line2" = "exec gitleaks git --pre-commit --staged --no-color --verbose --redact" ]
+  } <"$target"
 }
 
 remove_managed_file() {

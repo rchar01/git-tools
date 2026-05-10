@@ -13,3 +13,4 @@ Initial release of `git-tools`.
 - Added Makefile targets and test scripts for local verification.
 - Added Forgejo Actions CI for release verification.
 - Added documentation for installing, testing, and adding validator fixtures.
+- Upgraded legacy unmarked git-tools Gitleaks hooks during copied installs.

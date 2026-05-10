@@ -33,6 +33,8 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Copy install mode leaves `core.hooksPath` unchanged and warns when copied
   `.git/hooks` files may not run because a custom hooks path is configured.
+- Copy install mode upgrades the legacy unmarked git-tools Gitleaks
+  `pre-commit` hook.
 - Copied gitmessage installs with `git config --local commit.template
   .gitmessage`.
 - Commit message validation ignores leading and trailing blank lines to match

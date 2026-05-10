@@ -162,9 +162,10 @@ Copy mode does not change `core.hooksPath`. If `core.hooksPath` is set, Git may
 not run hooks copied to `.git/hooks`, and the installer prints a warning.
 
 Copy mode refuses to overwrite existing `pre-commit` or `commit-msg` hooks
-unless they were previously installed by `git-tools`. The copied `commit-msg`
-hook still calls the validator from this `git-tools` checkout, so moving or
-deleting the checkout requires reinstalling.
+unless they were previously installed by `git-tools`. It also upgrades the
+legacy unmarked git-tools `pre-commit` hook that only runs the default Gitleaks
+scan. The copied `commit-msg` hook still calls the validator from this
+`git-tools` checkout, so moving or deleting the checkout requires reinstalling.
 
 ### Compatibility wrappers
 

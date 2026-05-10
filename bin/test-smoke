@@ -27,9 +27,15 @@ test "$(git -C "$REPO" config --local --get commit.template)" = "$ROOT_DIR/templ
 test -z "$(git -C "$REPO" config --local --get core.hooksPath 2>/dev/null || true)"
 test -z "$(git -C "$REPO" config --local --get commit.template 2>/dev/null || true)"
 
+cat >"$REPO/.git/hooks/pre-commit" <<'EOF'
+#!/bin/sh
+exec gitleaks git --pre-commit --staged --no-color --verbose --redact
+EOF
+
 "$GIT_TOOLS" --hooks --local --copy --repo "$REPO" >/dev/null
 test -e "$REPO/.git/hooks/pre-commit"
 test -e "$REPO/.git/hooks/commit-msg"
+grep -q "Installed by git-tools" "$REPO/.git/hooks/pre-commit"
 
 "$GIT_TOOLS" --gitmessage --local --copy --repo "$REPO" >/dev/null
 test "$(git -C "$REPO" config --local --get commit.template)" = .gitmessage
