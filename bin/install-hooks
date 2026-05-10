@@ -1,0 +1,29 @@
+#!/usr/bin/env sh
+set -eu
+
+BIN_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
+
+args="--install --hooks"
+install_gitmessage="1"
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --no-template)
+      install_gitmessage="0"
+      ;;
+    --global|--local|--copy|-h|--help)
+      args="$args $1"
+      ;;
+    *)
+      args="$args $1"
+      ;;
+  esac
+  shift
+done
+
+if [ "$install_gitmessage" = "1" ]; then
+  args="$args --gitmessage"
+fi
+
+# shellcheck disable=SC2086
+exec "$BIN_DIR/git-tools" $args

@@ -1,0 +1,6 @@
+chore(repo): Update maintenance notes
+
+Explain why the maintenance notes need the new process details and how
+this helps contributors follow the expected workflow.
+
+Co-authored-by: Jane Developer <jane@example.com>

@@ -1,0 +1,4 @@
+fix: Fix checkout redirect
+
+Explain why checkout sessions were losing the redirect target and how
+this restores the expected return path for completed payments.

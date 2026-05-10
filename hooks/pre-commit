@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+# Installed by git-tools
+# Managed file: safe to replace by running bin/git-tools again.
+set -eu
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "error: gitleaks is required but was not found in PATH" >&2
+  echo "install gitleaks, then retry the commit" >&2
+  exit 1
+fi
+
+if [ -n "${GITLEAKS_CONFIG:-}" ]; then
+  exec gitleaks git --pre-commit --staged --no-color --verbose --redact --config "$GITLEAKS_CONFIG"
+fi
+
+exec gitleaks git --pre-commit --staged --no-color --verbose --redact

@@ -1,0 +1,231 @@
+#!/usr/bin/env sh
+set -eu
+
+ROOT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)"
+HOOKS_DIR="$ROOT_DIR/hooks"
+TEMPLATE_FILE="$ROOT_DIR/templates/gitmessage"
+CHECK_FILE="$ROOT_DIR/lib/git_tools/commit_msg_check.py"
+MARKER="Installed by git-tools"
+OLD_MARKER="installed by git-tools"
+
+usage() {
+  cat >&2 <<'HELP'
+usage: git-tools [--install|--uninstall] [--hooks] [--gitmessage] [--global|--local] [--copy]
+
+Actions:
+  --install     install selected targets; default
+  --uninstall   uninstall selected targets
+
+Targets:
+  --hooks       install or uninstall Git hooks
+  --gitmessage  install or uninstall the commit message template
+
+Scope:
+  --global      use global Git config; default
+  --local       use the current Git repository
+
+Mode:
+  --copy        copy files into the current Git repository
+
+Examples:
+  git-tools --hooks --local --copy
+  git-tools --gitmessage --local --copy
+  git-tools --hooks --gitmessage --global
+HELP
+  exit 2
+}
+
+require_local_repo() {
+  git rev-parse --git-dir >/dev/null 2>&1 || {
+    echo "error: --local must be run inside a Git repository" >&2
+    exit 1
+  }
+}
+
+require_overwritable_hook() {
+  target="$1"
+
+  if [ -e "$target" ] && ! has_marker "$target"; then
+    echo "error: refusing to overwrite existing hook: $target" >&2
+    echo "remove it first or use linked mode without --copy" >&2
+    exit 1
+  fi
+}
+
+has_marker() {
+  target="$1"
+
+  grep -q "$MARKER" "$target" || grep -q "$OLD_MARKER" "$target"
+}
+
+remove_managed_file() {
+  target="$1"
+
+  if [ -e "$target" ] && has_marker "$target"; then
+    rm -f "$target"
+  fi
+}
+
+is_missing_or_managed() {
+  target="$1"
+
+  [ ! -e "$target" ] || has_marker "$target"
+}
+
+write_copied_commit_msg_hook() {
+  target="$1"
+
+  cat >"$target" <<EOF
+#!/usr/bin/env sh
+# $MARKER
+# Managed file: safe to replace by running bin/git-tools again.
+# Calls the validator from the git-tools checkout.
+set -eu
+
+exec python3 '$CHECK_FILE' "\$1"
+EOF
+}
+
+warn_if_hooks_path_set() {
+  hooks_path="$(git config --local --get core.hooksPath 2>/dev/null || true)"
+
+  if [ -n "$hooks_path" ]; then
+    echo "warning: core.hooksPath is set to $hooks_path; Git may not run hooks copied to .git/hooks" >&2
+  fi
+}
+
+action="install"
+scope="--global"
+copy_files="0"
+install_hooks="0"
+install_gitmessage="0"
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --install)
+      action="install"
+      ;;
+    --uninstall)
+      action="uninstall"
+      ;;
+    --hooks)
+      install_hooks="1"
+      ;;
+    --gitmessage)
+      install_gitmessage="1"
+      ;;
+    --global|--local)
+      scope="$1"
+      ;;
+    --copy)
+      copy_files="1"
+      ;;
+    -h|--help)
+      usage
+      ;;
+    *)
+      usage
+      ;;
+  esac
+  shift
+done
+
+if [ "$install_hooks" = "0" ] && [ "$install_gitmessage" = "0" ]; then
+  echo "error: choose at least one target: --hooks or --gitmessage" >&2
+  exit 2
+fi
+
+if [ "$copy_files" = "1" ] && [ "$scope" != "--local" ]; then
+  echo "error: --copy requires --local" >&2
+  exit 1
+fi
+
+if [ "$scope" = "--local" ]; then
+  require_local_repo
+fi
+
+chmod +x \
+  "$HOOKS_DIR/pre-commit" \
+  "$HOOKS_DIR/commit-msg" \
+  "$CHECK_FILE"
+
+if [ "$action" = "install" ] && [ "$copy_files" = "1" ]; then
+  target_hooks_dir="$(git rev-parse --absolute-git-dir)/hooks"
+  target_worktree="$(git rev-parse --show-toplevel)"
+  target_template="$target_worktree/.gitmessage"
+
+  if [ "$install_hooks" = "1" ]; then
+    mkdir -p "$target_hooks_dir"
+    require_overwritable_hook "$target_hooks_dir/pre-commit"
+    require_overwritable_hook "$target_hooks_dir/commit-msg"
+    cp "$HOOKS_DIR/pre-commit" "$target_hooks_dir/pre-commit"
+    write_copied_commit_msg_hook "$target_hooks_dir/commit-msg"
+    chmod +x "$target_hooks_dir/pre-commit" "$target_hooks_dir/commit-msg"
+    warn_if_hooks_path_set
+  fi
+
+  if [ "$install_gitmessage" = "1" ]; then
+    cp "$TEMPLATE_FILE" "$target_template"
+    git config --local commit.template .gitmessage
+  fi
+
+  echo "installed git-tools"
+  echo "  scope: --local"
+  echo "  mode: copy"
+  [ "$install_hooks" = "1" ] && echo "  hooks: $target_hooks_dir"
+  [ "$install_gitmessage" = "1" ] && echo "  commit.template: .gitmessage"
+  exit 0
+fi
+
+if [ "$action" = "install" ]; then
+  if [ "$install_hooks" = "1" ]; then
+    git config "$scope" core.hooksPath "$HOOKS_DIR"
+  fi
+
+  if [ "$install_gitmessage" = "1" ]; then
+    git config "$scope" commit.template "$TEMPLATE_FILE"
+  fi
+
+  echo "installed git-tools"
+  echo "  scope: $scope"
+  echo "  mode: link"
+  [ "$install_hooks" = "1" ] && echo "  core.hooksPath: $HOOKS_DIR"
+  [ "$install_gitmessage" = "1" ] && echo "  commit.template: $TEMPLATE_FILE"
+  exit 0
+fi
+
+if [ "$copy_files" = "1" ]; then
+  target_hooks_dir="$(git rev-parse --absolute-git-dir)/hooks"
+  target_worktree="$(git rev-parse --show-toplevel)"
+  target_template="$target_worktree/.gitmessage"
+  configured_template="$(git config --local --get commit.template 2>/dev/null || true)"
+
+  if [ "$install_hooks" = "1" ]; then
+    remove_managed_file "$target_hooks_dir/pre-commit"
+    remove_managed_file "$target_hooks_dir/commit-msg"
+  fi
+
+  if [ "$install_gitmessage" = "1" ]; then
+    if { [ "$configured_template" = ".gitmessage" ] || [ "$configured_template" = "$target_template" ]; } && is_missing_or_managed "$target_template"; then
+      remove_managed_file "$target_template"
+      git config --local --unset commit.template 2>/dev/null || true
+    fi
+  fi
+
+  echo "removed git-tools"
+  echo "  scope: --local"
+  echo "  mode: copy"
+  exit 0
+fi
+
+if [ "$install_hooks" = "1" ]; then
+  git config "$scope" --unset core.hooksPath 2>/dev/null || true
+fi
+
+if [ "$install_gitmessage" = "1" ]; then
+  git config "$scope" --unset commit.template 2>/dev/null || true
+fi
+
+echo "removed git-tools"
+echo "  scope: $scope"
+echo "  mode: link"

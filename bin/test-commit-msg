@@ -1,0 +1,32 @@
+#!/usr/bin/env sh
+set -eu
+
+ROOT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)"
+CHECK="$ROOT_DIR/lib/git_tools/commit_msg_check.py"
+VALID_DIR="$ROOT_DIR/tests/commit-msg/valid"
+INVALID_DIR="$ROOT_DIR/tests/commit-msg/invalid"
+
+status=0
+
+echo "valid commit messages"
+for file in "$VALID_DIR"/*.txt; do
+  if python3 "$CHECK" "$file" >/dev/null 2>&1; then
+    echo "  ok: $(basename "$file")"
+  else
+    echo "  fail: $(basename "$file") should be valid" >&2
+    status=1
+  fi
+done
+
+echo
+echo "invalid commit messages"
+for file in "$INVALID_DIR"/*.txt; do
+  if python3 "$CHECK" "$file" >/dev/null 2>&1; then
+    echo "  fail: $(basename "$file") should be invalid" >&2
+    status=1
+  else
+    echo "  ok: $(basename "$file")"
+  fi
+done
+
+exit "$status"

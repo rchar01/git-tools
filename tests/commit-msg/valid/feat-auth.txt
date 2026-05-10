@@ -1,0 +1,6 @@
+feat(auth): Add password reset flow
+
+Explain why account recovery is needed and how this improves
+support outcomes without changing existing login behavior.
+
+Closes: #123

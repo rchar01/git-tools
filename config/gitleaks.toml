@@ -1,0 +1,8 @@
+# Optional Gitleaks configuration.
+#
+# The pre-commit hook uses Gitleaks defaults unless you pass a config through
+# the GITLEAKS_CONFIG environment variable:
+#
+#   GITLEAKS_CONFIG=/path/to/gitleaks.toml git commit
+#
+# Keep shared allowlists or custom rules here if you decide to use them.

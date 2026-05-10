@@ -1,0 +1,4 @@
+bug(auth): Fix password reset redirect
+
+Explain why the redirect was broken and how this change fixes the
+issue for users returning from email links.

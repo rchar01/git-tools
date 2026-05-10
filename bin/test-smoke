@@ -1,0 +1,28 @@
+#!/usr/bin/env sh
+set -eu
+
+ROOT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)"
+GIT_TOOLS="$ROOT_DIR/bin/git-tools"
+REPO="${TMPDIR:-/tmp}/git-tools-smoke-test-$$"
+
+cleanup() {
+  rm -rf "$REPO"
+}
+
+trap cleanup EXIT HUP INT TERM
+
+cleanup
+git init "$REPO" >/dev/null
+
+(cd "$REPO" && "$GIT_TOOLS" --hooks --local --copy) >/dev/null
+test -e "$REPO/.git/hooks/pre-commit"
+test -e "$REPO/.git/hooks/commit-msg"
+
+(cd "$REPO" && "$GIT_TOOLS" --gitmessage --local --copy) >/dev/null
+test "$(git -C "$REPO" config --local --get commit.template)" = .gitmessage
+test -e "$REPO/.gitmessage"
+
+(cd "$REPO" && "$GIT_TOOLS" --uninstall --hooks --gitmessage --local --copy) >/dev/null
+test ! -e "$REPO/.git/hooks/pre-commit"
+test ! -e "$REPO/.git/hooks/commit-msg"
+test ! -e "$REPO/.gitmessage"

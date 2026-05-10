@@ -1,0 +1,61 @@
+#!/usr/bin/env sh
+set -eu
+
+show_command() {
+  name="$1"
+  shift
+
+  printf '%s: ' "$name"
+  if command -v "$1" >/dev/null 2>&1; then
+    "$@" 2>/dev/null || true
+  else
+    echo "not found"
+  fi
+}
+
+show_git_config() {
+  name="$1"
+  echo "$name:"
+  git config --show-origin --get "$name" 2>/dev/null || echo "  not set"
+}
+
+show_file_status() {
+  label="$1"
+  path="$2"
+
+  printf '%s: ' "$label"
+  if [ -x "$path" ]; then
+    echo "executable ($path)"
+  elif [ -e "$path" ]; then
+    echo "exists, not executable ($path)"
+  else
+    echo "not found ($path)"
+  fi
+}
+
+show_command "git" git --version
+show_command "python3" python3 --version
+show_command "gitleaks" gitleaks version
+
+echo
+show_git_config core.hooksPath
+
+echo
+show_git_config commit.template
+
+if git rev-parse --git-dir >/dev/null 2>&1; then
+  hooks_dir="$(git rev-parse --absolute-git-dir)/hooks"
+  worktree="$(git rev-parse --show-toplevel)"
+
+  echo
+  echo "local copied files:"
+  show_file_status "  pre-commit" "$hooks_dir/pre-commit"
+  show_file_status "  commit-msg" "$hooks_dir/commit-msg"
+
+  printf '%s: ' "  gitmessage"
+  if [ -e "$worktree/.gitmessage" ]; then
+    echo "exists ($worktree/.gitmessage)"
+  else
+    echo "not found ($worktree/.gitmessage)"
+  fi
+fi

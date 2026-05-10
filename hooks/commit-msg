@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+# Installed by git-tools
+# Managed file: safe to replace by running bin/git-tools again.
+set -eu
+
+HOOK_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
+ROOT_DIR="$(dirname "$HOOK_DIR")"
+
+exec python3 "$ROOT_DIR/lib/git_tools/commit_msg_check.py" "$1"

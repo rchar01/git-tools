@@ -1,0 +1,53 @@
+# AGENTS.md
+
+## Agent Workflow Expectations
+
+- Read relevant code before editing.
+- Prefer minimal changes that match existing patterns.
+- Keep `README.md`, `AGENTS.md`, and skill docs current when repository behavior changes.
+- If your runtime provides specialized tools or subagents for codebase exploration, use them when the repository structure, ownership boundaries, or relevant files are unclear.
+- If your runtime provides specialized tools or subagents for verification, use them for non-trivial test runs, runtime-backed checks, or command-heavy validation.
+- If your runtime provides specialized tools or subagents for review, use them after substantial edits to catch regressions, missing updates, or doc/code drift.
+- If your runtime provides specialized tools or subagents for research, use them when behavior depends on external tooling or upstream docs.
+- Prefer local repository docs, scripts, and configuration first; use web research when local sources are insufficient or freshness matters.
+- Summarize any specialist-tool or subagent findings you rely on.
+- Do not revert unrelated worktree changes.
+
+## Repo Map
+
+- `bin/git-tools` is the main install/uninstall CLI; `bin/install-hooks` and `bin/uninstall-hooks` are compatibility wrappers.
+- `hooks/pre-commit` and `hooks/commit-msg` are source hooks for linked installs and copy installs.
+- `lib/git_tools/commit_msg_check.py` owns commit message validation rules.
+- `templates/gitmessage` is copied to repo `.gitmessage` by `--gitmessage --local --copy`.
+- `bin/test-commit-msg` and `bin/test-smoke` contain test logic; the `Makefile` is intentionally a thin task runner.
+
+## Commands
+
+- Run all checks before handoff: `make verify`.
+- Run commit message fixture tests: `make test` or `bin/test-commit-msg`.
+- Run installer smoke test: `make smoke-test` or `bin/test-smoke`.
+- Check shell syntax only: `make lint`.
+- Show available Make targets: `make help`.
+
+## Installer Behavior To Preserve
+
+- `bin/git-tools` requires explicit targets: `--hooks`, `--gitmessage`, or both.
+- Linked mode is default and configures Git to point at this checkout.
+- Copy mode requires `--local --copy` and writes hooks to the real `.git/hooks` directory.
+- Copy mode must not change `core.hooksPath`; warn if it is set because `.git/hooks` may not run.
+- Copied gitmessage installs with `git config --local commit.template .gitmessage`.
+- Copy install must refuse to overwrite unmanaged hooks; managed files contain an `Installed by git-tools` marker.
+- Copied `commit-msg` hooks call the validator from this checkout, so moving the checkout requires reinstalling.
+
+## Commit Message Fixtures
+
+- Valid commit messages go in `tests/commit-msg/valid/*.txt`.
+- Invalid commit messages go in `tests/commit-msg/invalid/*.txt`.
+- Fixtures are full commit messages, not just subjects.
+- After changing validator rules or fixtures, run `make test` and usually `make verify`.
+
+## Documentation Coupling
+
+- Update `README.md` when install flags, hook behavior, Make targets, or test workflows change.
+- Update `NEWS.md` and `CHANGELOG.md` for release-visible changes.
+- Keep `templates/gitmessage` and the repo-local `.gitmessage` in sync after template edits by running `bin/git-tools --gitmessage --local --copy`.

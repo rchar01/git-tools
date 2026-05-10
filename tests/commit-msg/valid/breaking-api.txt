@@ -1,0 +1,6 @@
+feat(api)!: Rename user identifier field
+
+Explain why the API field needs to change and how clients should
+migrate safely during the next release window.
+
+BREAKING CHANGE: Rename user_id to account_id in API responses.

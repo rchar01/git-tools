@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to `git-tools` are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
+and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2026-05-10
+
+### Added
+
+- Added `bin/git-tools` as the main install/uninstall command with explicit
+  `--hooks` and `--gitmessage` targets.
+- Added linked install mode for global or local Git configuration.
+- Added copied local install mode for writing hooks to `.git/hooks` and
+  `.gitmessage` to the target repository.
+- Added compatibility wrappers: `bin/install-hooks` and `bin/uninstall-hooks`.
+- Added `pre-commit` hook for staged Gitleaks scans.
+- Added `commit-msg` hook backed by the Python commit message validator.
+- Added commit message template in `templates/gitmessage`.
+- Added `bin/doctor` for checking local tool and Git configuration status.
+- Added `bin/test-commit-msg` and commit-message validator fixtures.
+- Added `bin/test-smoke` for copied install/uninstall smoke testing.
+- Added `Makefile` targets for help, lint, tests, smoke tests, verification,
+  and cleanup.
+- Added README documentation for installation modes, commit message rules,
+  testing, and adding fixtures.
+
+### Changed
+
+- Copy install mode leaves `core.hooksPath` unchanged and warns when copied
+  `.git/hooks` files may not run because a custom hooks path is configured.
+- Copied gitmessage installs with `git config --local commit.template
+  .gitmessage`.
+- Commit message validation ignores leading and trailing blank lines to match
+  Git cleanup behavior around editor/template padding.
+
+### Fixed
+
+- Prevented copy installs from overwriting existing unmanaged project hooks.
+- Ensured copied `commit-msg` hooks can still find the validator in the
+  `git-tools` checkout.
+- Made smoke tests use a process-specific temporary repository to avoid
+  parallel test collisions.
