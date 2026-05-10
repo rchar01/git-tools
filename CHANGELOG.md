@@ -14,6 +14,8 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Added linked install mode for global or local Git configuration.
 - Added copied local install mode for writing hooks to `.git/hooks` and
   `.gitmessage` to the target repository.
+- Added `--repo PATH` for local installs and uninstalls targeting another Git
+  repository without changing directories.
 - Added compatibility wrappers: `bin/install-hooks` and `bin/uninstall-hooks`.
 - Added `pre-commit` hook for staged Gitleaks scans.
 - Added `commit-msg` hook backed by the Python commit message validator.

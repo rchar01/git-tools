@@ -71,7 +71,7 @@ git clone https://codeberg.org/rch/git-tools.git ~/.local/share/git-tools
 Use `bin/git-tools` and choose what to install explicitly:
 
 ```sh
-git-tools [--install|--uninstall] [--hooks] [--gitmessage] [--global|--local] [--copy]
+git-tools [--install|--uninstall] [--hooks] [--gitmessage] [--global|--local] [--copy] [--repo PATH]
 ```
 
 Targets:
@@ -83,7 +83,9 @@ Modes:
 
 - Linked mode is the default. Git config points to files in this `git-tools`
   checkout.
-- Copy mode uses `--copy` and writes files into the current repository.
+- Copy mode uses `--copy` and writes files into the local repository.
+- Use `--repo PATH` with `--local` to target another repository without changing
+  directories.
 
 ### Linked install
 
@@ -104,6 +106,13 @@ cd /path/to/project
 ~/.local/share/git-tools/bin/git-tools --hooks --gitmessage --local
 ```
 
+Install hooks and gitmessage for another repository without changing
+directories:
+
+```sh
+~/.local/share/git-tools/bin/git-tools --hooks --gitmessage --local --repo /path/to/project
+```
+
 Install only hooks:
 
 ```sh
@@ -118,15 +127,21 @@ Install only gitmessage:
 
 ### Copied local install
 
-Copied install writes selected files into the current repository. Hooks are
-copied to `.git/hooks/`; gitmessage is copied to `.gitmessage` and configured
-with `git config --local commit.template .gitmessage`.
+Copied install writes selected files into the local repository. Hooks are copied
+to `.git/hooks/`; gitmessage is copied to `.gitmessage` and configured with
+`git config --local commit.template .gitmessage`.
 
 Copy hooks and gitmessage:
 
 ```sh
 cd /path/to/project
 ~/.local/share/git-tools/bin/git-tools --hooks --gitmessage --local --copy
+```
+
+Copy hooks and gitmessage to another repository without changing directories:
+
+```sh
+~/.local/share/git-tools/bin/git-tools --hooks --gitmessage --local --copy --repo /path/to/project
 ```
 
 Copy only hooks:
@@ -183,6 +198,12 @@ Remove copied hooks and gitmessage from one repository:
 ```sh
 cd /path/to/project
 ~/.local/share/git-tools/bin/git-tools --uninstall --hooks --gitmessage --local --copy
+```
+
+Remove copied hooks and gitmessage from another repository:
+
+```sh
+~/.local/share/git-tools/bin/git-tools --uninstall --hooks --gitmessage --local --copy --repo /path/to/project
 ```
 
 Copied uninstall only removes files that contain the `git-tools` install marker.

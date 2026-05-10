@@ -34,7 +34,8 @@
 
 - `bin/git-tools` requires explicit targets: `--hooks`, `--gitmessage`, or both.
 - Linked mode is default and configures Git to point at this checkout.
-- Copy mode requires `--local --copy` and writes hooks to the real `.git/hooks` directory.
+- `--repo PATH` is supported for local installs and uninstalls targeting another Git repository.
+- Copy mode requires `--local --copy` and writes hooks to the target repo's real `.git/hooks` directory.
 - Copy mode must not change `core.hooksPath`; warn if it is set because `.git/hooks` may not run.
 - Copied gitmessage installs with `git config --local commit.template .gitmessage`.
 - Copy install must refuse to overwrite unmanaged hooks; managed files contain an `Installed by git-tools` marker.

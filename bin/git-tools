@@ -10,7 +10,7 @@ OLD_MARKER="installed by git-tools"
 
 usage() {
   cat >&2 <<'HELP'
-usage: git-tools [--install|--uninstall] [--hooks] [--gitmessage] [--global|--local] [--copy]
+usage: git-tools [--install|--uninstall] [--hooks] [--gitmessage] [--global|--local] [--copy] [--repo PATH]
 
 Actions:
   --install     install selected targets; default
@@ -23,21 +23,35 @@ Targets:
 Scope:
   --global      use global Git config; default
   --local       use the current Git repository
+  --repo PATH   use PATH as the local Git repository; requires --local
 
 Mode:
-  --copy        copy files into the current Git repository
+  --copy        copy files into the local Git repository
 
 Examples:
   git-tools --hooks --local --copy
   git-tools --gitmessage --local --copy
+  git-tools --hooks --gitmessage --local --copy --repo /path/to/project
   git-tools --hooks --gitmessage --global
 HELP
   exit 2
 }
 
+git_local() {
+  if [ -n "$repo" ]; then
+    git -C "$repo" "$@"
+  else
+    git "$@"
+  fi
+}
+
 require_local_repo() {
-  git rev-parse --git-dir >/dev/null 2>&1 || {
-    echo "error: --local must be run inside a Git repository" >&2
+  git_local rev-parse --git-dir >/dev/null 2>&1 || {
+    if [ -n "$repo" ]; then
+      echo "error: --repo must point to a Git repository: $repo" >&2
+    else
+      echo "error: --local must be run inside a Git repository" >&2
+    fi
     exit 1
   }
 }
@@ -87,7 +101,7 @@ EOF
 }
 
 warn_if_hooks_path_set() {
-  hooks_path="$(git config --local --get core.hooksPath 2>/dev/null || true)"
+  hooks_path="$(git_local config --local --get core.hooksPath 2>/dev/null || true)"
 
   if [ -n "$hooks_path" ]; then
     echo "warning: core.hooksPath is set to $hooks_path; Git may not run hooks copied to .git/hooks" >&2
@@ -99,6 +113,7 @@ scope="--global"
 copy_files="0"
 install_hooks="0"
 install_gitmessage="0"
+repo=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -120,6 +135,11 @@ while [ $# -gt 0 ]; do
     --copy)
       copy_files="1"
       ;;
+    --repo)
+      shift
+      [ $# -gt 0 ] || usage
+      repo="$1"
+      ;;
     -h|--help)
       usage
       ;;
@@ -140,6 +160,11 @@ if [ "$copy_files" = "1" ] && [ "$scope" != "--local" ]; then
   exit 1
 fi
 
+if [ -n "$repo" ] && [ "$scope" != "--local" ]; then
+  echo "error: --repo requires --local" >&2
+  exit 1
+fi
+
 if [ "$scope" = "--local" ]; then
   require_local_repo
 fi
@@ -152,8 +177,8 @@ if [ "$action" = "install" ]; then
 fi
 
 if [ "$action" = "install" ] && [ "$copy_files" = "1" ]; then
-  target_hooks_dir="$(git rev-parse --absolute-git-dir)/hooks"
-  target_worktree="$(git rev-parse --show-toplevel)"
+  target_hooks_dir="$(git_local rev-parse --absolute-git-dir)/hooks"
+  target_worktree="$(git_local rev-parse --show-toplevel)"
   target_template="$target_worktree/.gitmessage"
 
   if [ "$install_hooks" = "1" ]; then
@@ -168,7 +193,7 @@ if [ "$action" = "install" ] && [ "$copy_files" = "1" ]; then
 
   if [ "$install_gitmessage" = "1" ]; then
     cp "$TEMPLATE_FILE" "$target_template"
-    git config --local commit.template .gitmessage
+    git_local config --local commit.template .gitmessage
   fi
 
   echo "installed git-tools"
@@ -181,11 +206,11 @@ fi
 
 if [ "$action" = "install" ]; then
   if [ "$install_hooks" = "1" ]; then
-    git config "$scope" core.hooksPath "$HOOKS_DIR"
+    git_local config "$scope" core.hooksPath "$HOOKS_DIR"
   fi
 
   if [ "$install_gitmessage" = "1" ]; then
-    git config "$scope" commit.template "$TEMPLATE_FILE"
+    git_local config "$scope" commit.template "$TEMPLATE_FILE"
   fi
 
   echo "installed git-tools"
@@ -197,10 +222,10 @@ if [ "$action" = "install" ]; then
 fi
 
 if [ "$copy_files" = "1" ]; then
-  target_hooks_dir="$(git rev-parse --absolute-git-dir)/hooks"
-  target_worktree="$(git rev-parse --show-toplevel)"
+  target_hooks_dir="$(git_local rev-parse --absolute-git-dir)/hooks"
+  target_worktree="$(git_local rev-parse --show-toplevel)"
   target_template="$target_worktree/.gitmessage"
-  configured_template="$(git config --local --get commit.template 2>/dev/null || true)"
+  configured_template="$(git_local config --local --get commit.template 2>/dev/null || true)"
 
   if [ "$install_hooks" = "1" ]; then
     remove_managed_file "$target_hooks_dir/pre-commit"
@@ -210,7 +235,7 @@ if [ "$copy_files" = "1" ]; then
   if [ "$install_gitmessage" = "1" ]; then
     if { [ "$configured_template" = ".gitmessage" ] || [ "$configured_template" = "$target_template" ]; } && is_missing_or_managed "$target_template"; then
       remove_managed_file "$target_template"
-      git config --local --unset commit.template 2>/dev/null || true
+      git_local config --local --unset commit.template 2>/dev/null || true
     fi
   fi
 
@@ -221,11 +246,11 @@ if [ "$copy_files" = "1" ]; then
 fi
 
 if [ "$install_hooks" = "1" ]; then
-  git config "$scope" --unset core.hooksPath 2>/dev/null || true
+  git_local config "$scope" --unset core.hooksPath 2>/dev/null || true
 fi
 
 if [ "$install_gitmessage" = "1" ]; then
-  git config "$scope" --unset commit.template 2>/dev/null || true
+  git_local config "$scope" --unset commit.template 2>/dev/null || true
 fi
 
 echo "removed git-tools"

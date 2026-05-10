@@ -8,6 +8,7 @@ Initial release of `git-tools`.
 
 - Added reusable `pre-commit` and `commit-msg` hooks.
 - Added split install command for hooks and gitmessage in linked or copied mode.
+- Added `--repo PATH` for local installs and uninstalls targeting another repo.
 - Added commit message template and validator rules.
 - Added Makefile targets and test scripts for local verification.
 - Added Forgejo Actions CI for release verification.
