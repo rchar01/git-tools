@@ -421,23 +421,6 @@ make test-commit-msg
 This runs the validator against sample valid and invalid messages in
 `tests/commit-msg/`.
 
-## Release
-
-Before tagging a release, run:
-
-```sh
-make verify
-```
-
-Then tag and push:
-
-```sh
-git tag v1.0.0
-git push origin main --tags
-```
-
-Forgejo Actions runs `make verify` from `.forgejo/workflows/verify.yml`.
-
 ## Local hooks are guardrails
 
 Local Git hooks can usually be bypassed with `git commit --no-verify`. Treat
