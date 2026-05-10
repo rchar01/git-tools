@@ -20,13 +20,17 @@ and checking the setup.
 - Git
 - POSIX-compatible shell
 - Python 3.10+
-- Gitleaks, required for the `pre-commit` hook
+- Gitleaks, required for the `pre-commit` hook. Install it from
+  <https://github.com/gitleaks/gitleaks>.
 
 ## Repository structure
 
 ```text
 git-tools/
 ├── README.md
+├── .forgejo/
+│   └── workflows/
+│       └── verify.yml
 ├── LICENSE
 ├── CHANGELOG.md
 ├── hooks/
@@ -59,7 +63,7 @@ git-tools/
 Clone the repo somewhere stable:
 
 ```sh
-git clone https://github.com/YOUR_USER/git-tools.git ~/.local/share/git-tools
+git clone https://codeberg.org/rch/git-tools.git ~/.local/share/git-tools
 ```
 
 ### Main command
@@ -360,6 +364,23 @@ make test-commit-msg
 
 This runs the validator against sample valid and invalid messages in
 `tests/commit-msg/`.
+
+## Release
+
+Before tagging a release, run:
+
+```sh
+make verify
+```
+
+Then tag and push:
+
+```sh
+git tag v1.0.0
+git push origin main --tags
+```
+
+Forgejo Actions runs `make verify` from `.forgejo/workflows/verify.yml`.
 
 ## Local hooks are guardrails
 

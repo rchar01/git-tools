@@ -144,10 +144,12 @@ if [ "$scope" = "--local" ]; then
   require_local_repo
 fi
 
-chmod +x \
-  "$HOOKS_DIR/pre-commit" \
-  "$HOOKS_DIR/commit-msg" \
-  "$CHECK_FILE"
+if [ "$action" = "install" ]; then
+  chmod +x \
+    "$HOOKS_DIR/pre-commit" \
+    "$HOOKS_DIR/commit-msg" \
+    "$CHECK_FILE"
+fi
 
 if [ "$action" = "install" ] && [ "$copy_files" = "1" ]; then
   target_hooks_dir="$(git rev-parse --absolute-git-dir)/hooks"

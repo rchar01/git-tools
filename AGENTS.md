@@ -20,6 +20,7 @@
 - `lib/git_tools/commit_msg_check.py` owns commit message validation rules.
 - `templates/gitmessage` is copied to repo `.gitmessage` by `--gitmessage --local --copy`.
 - `bin/test-commit-msg` and `bin/test-smoke` contain test logic; the `Makefile` is intentionally a thin task runner.
+- `.forgejo/workflows/verify.yml` runs `make verify` for Forgejo Actions CI.
 
 ## Commands
 
