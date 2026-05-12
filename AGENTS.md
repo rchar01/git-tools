@@ -37,6 +37,7 @@
 ## Installer Behavior To Preserve
 
 - `bin/git-tools` requires explicit targets: `--hooks`, `--gitmessage`, or both.
+- `--install` is the default action, but user-facing install examples should include it explicitly.
 - Linked mode is default and configures Git to point at this checkout.
 - `--repo PATH` is supported for local installs and uninstalls targeting another Git repository.
 - Copy mode requires `--local --copy` and writes hooks to the target repo's real `.git/hooks` directory.

@@ -5,6 +5,23 @@ All notable changes to `git-tools` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-05-12
+
+### Added
+
+- Added `--repo PATH` for local installs and uninstalls targeting another Git
+  repository without changing directories.
+- Added installable `git-commit-guidance` skill and install/uninstall scripts
+  for agent commit workflows.
+- Added Forgejo Actions CI to run `make verify`.
+
+### Changed
+
+- Copy install mode upgrades the legacy unmarked git-tools Gitleaks
+  `pre-commit` hook.
+- User-facing install examples and CLI help now include `--install` explicitly,
+  even though install remains the default action.
+
 ## [1.0.0] - 2026-05-10
 
 ### Added
@@ -14,8 +31,6 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Added linked install mode for global or local Git configuration.
 - Added copied local install mode for writing hooks to `.git/hooks` and
   `.gitmessage` to the target repository.
-- Added `--repo PATH` for local installs and uninstalls targeting another Git
-  repository without changing directories.
 - Added compatibility wrappers: `bin/install-hooks` and `bin/uninstall-hooks`.
 - Added `pre-commit` hook for staged Gitleaks scans.
 - Added `commit-msg` hook backed by the Python commit message validator.
@@ -25,9 +40,6 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Added `bin/test-smoke` for copied install/uninstall smoke testing.
 - Added `Makefile` targets for help, lint, tests, smoke tests, verification,
   and cleanup.
-- Added installable `git-commit-guidance` skill and install/uninstall scripts
-  for agent commit workflows.
-- Added Forgejo Actions CI to run `make verify`.
 - Added README documentation for installation modes, commit message rules,
   testing, and adding fixtures.
 
@@ -35,8 +47,6 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Copy install mode leaves `core.hooksPath` unchanged and warns when copied
   `.git/hooks` files may not run because a custom hooks path is configured.
-- Copy install mode upgrades the legacy unmarked git-tools Gitleaks
-  `pre-commit` hook.
 - Copied gitmessage installs with `git config --local commit.template
   .gitmessage`.
 - Commit message validation ignores leading and trailing blank lines to match

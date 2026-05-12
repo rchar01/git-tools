@@ -81,6 +81,12 @@ Use `bin/git-tools` and choose what to install explicitly:
 git-tools [--install|--uninstall] [--hooks] [--gitmessage] [--global|--local] [--copy] [--repo PATH]
 ```
 
+Actions:
+
+- `--install` installs selected targets. This is the default, but examples use
+  it explicitly for clarity.
+- `--uninstall` removes selected targets.
+
 Targets:
 
 - `--hooks` installs or uninstalls Git hooks.
@@ -103,33 +109,33 @@ apply without reinstalling.
 Install hooks and gitmessage globally for all repositories:
 
 ```sh
-~/.local/share/git-tools/bin/git-tools --hooks --gitmessage --global
+~/.local/share/git-tools/bin/git-tools --install --hooks --gitmessage --global
 ```
 
 Install hooks and gitmessage for one repository only:
 
 ```sh
 cd /path/to/project
-~/.local/share/git-tools/bin/git-tools --hooks --gitmessage --local
+~/.local/share/git-tools/bin/git-tools --install --hooks --gitmessage --local
 ```
 
 Install hooks and gitmessage for another repository without changing
 directories:
 
 ```sh
-~/.local/share/git-tools/bin/git-tools --hooks --gitmessage --local --repo /path/to/project
+~/.local/share/git-tools/bin/git-tools --install --hooks --gitmessage --local --repo /path/to/project
 ```
 
 Install only hooks:
 
 ```sh
-~/.local/share/git-tools/bin/git-tools --hooks --local
+~/.local/share/git-tools/bin/git-tools --install --hooks --local
 ```
 
 Install only gitmessage:
 
 ```sh
-~/.local/share/git-tools/bin/git-tools --gitmessage --local
+~/.local/share/git-tools/bin/git-tools --install --gitmessage --local
 ```
 
 ### Copied local install
@@ -142,27 +148,27 @@ Copy hooks and gitmessage:
 
 ```sh
 cd /path/to/project
-~/.local/share/git-tools/bin/git-tools --hooks --gitmessage --local --copy
+~/.local/share/git-tools/bin/git-tools --install --hooks --gitmessage --local --copy
 ```
 
 Copy hooks and gitmessage to another repository without changing directories:
 
 ```sh
-~/.local/share/git-tools/bin/git-tools --hooks --gitmessage --local --copy --repo /path/to/project
+~/.local/share/git-tools/bin/git-tools --install --hooks --gitmessage --local --copy --repo /path/to/project
 ```
 
 Copy only hooks:
 
 ```sh
 cd /path/to/project
-~/.local/share/git-tools/bin/git-tools --hooks --local --copy
+~/.local/share/git-tools/bin/git-tools --install --hooks --local --copy
 ```
 
 Copy only gitmessage:
 
 ```sh
 cd /path/to/project
-~/.local/share/git-tools/bin/git-tools --gitmessage --local --copy
+~/.local/share/git-tools/bin/git-tools --install --gitmessage --local --copy
 ```
 
 Copy mode does not change `core.hooksPath`. If `core.hooksPath` is set, Git may

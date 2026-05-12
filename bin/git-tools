@@ -29,10 +29,11 @@ Mode:
   --copy        copy files into the local Git repository
 
 Examples:
-  git-tools --hooks --local --copy
-  git-tools --gitmessage --local --copy
-  git-tools --hooks --gitmessage --local --copy --repo /path/to/project
-  git-tools --hooks --gitmessage --global
+  git-tools --install --hooks --local --copy
+  git-tools --install --gitmessage --local --copy
+  git-tools --install --hooks --gitmessage --local --copy --repo /path/to/project
+  git-tools --install --hooks --gitmessage --global
+  git-tools --uninstall --hooks --gitmessage --local --copy
 HELP
   exit 2
 }
