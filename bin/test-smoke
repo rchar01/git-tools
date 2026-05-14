@@ -37,11 +37,13 @@ EOF
 "$GIT_TOOLS" --hooks --local --copy --repo "$REPO" >/dev/null
 test -e "$REPO/.git/hooks/pre-commit"
 test -e "$REPO/.git/hooks/commit-msg"
-grep -q "Installed by git-tools" "$REPO/.git/hooks/pre-commit"
+grep -q "Installed by git-tools (" "$REPO/.git/hooks/pre-commit"
+grep -q "Installed by git-tools (" "$REPO/.git/hooks/commit-msg"
 
 "$GIT_TOOLS" --gitmessage --local --copy --repo "$REPO" >/dev/null
 test "$(git -C "$REPO" config --local --get commit.template)" = .gitmessage
 test -e "$REPO/.gitmessage"
+grep -q "Installed by git-tools (" "$REPO/.gitmessage"
 
 "$GIT_TOOLS" --uninstall --hooks --gitmessage --local --copy --repo "$REPO" >/dev/null
 test ! -e "$REPO/.git/hooks/pre-commit"

@@ -177,8 +177,10 @@ not run hooks copied to `.git/hooks`, and the installer prints a warning.
 Copy mode refuses to overwrite existing `pre-commit` or `commit-msg` hooks
 unless they were previously installed by `git-tools`. It also upgrades the
 legacy unmarked git-tools `pre-commit` hook that only runs the default Gitleaks
-scan. The copied `commit-msg` hook still calls the validator from this
-`git-tools` checkout, so moving or deleting the checkout requires reinstalling.
+scan. Copied hooks and gitmessage include a compact `git-tools` version in the
+managed-file comment. The copied `commit-msg` hook still calls the validator
+from this `git-tools` checkout, so moving or deleting the checkout requires
+reinstalling.
 
 ### Compatibility wrappers
 
@@ -259,7 +261,7 @@ local copied hook/template files when run inside a Git repository.
 Runs Gitleaks against staged changes:
 
 ```sh
-gitleaks git --pre-commit --staged --no-color --verbose --redact
+gitleaks git --pre-commit --staged --no-banner --no-color --verbose --redact
 ```
 
 To use a custom Gitleaks config, set `GITLEAKS_CONFIG`:
@@ -270,6 +272,16 @@ GITLEAKS_CONFIG=/path/to/gitleaks.toml git commit
 
 The file `config/gitleaks.toml` is provided as a place to keep shared custom
 rules, allowlists, or future Gitleaks configuration.
+
+The pre-commit hook scans only staged changes so commits stay fast and focused.
+To audit existing repository history, run a full Gitleaks scan manually:
+
+```sh
+gitleaks git --no-banner --no-color --verbose --redact
+```
+
+Run a full scan before public releases or after importing commits that may have
+been created without these hooks.
 
 ### `hooks/commit-msg`
 

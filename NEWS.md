@@ -2,6 +2,12 @@
 
 This file gives a short, release-oriented view of what changed between versions.
 
+## v1.2.0 - 2026-05-14
+
+- Suppressed the Gitleaks ASCII banner while keeping scan logs visible.
+- Added compact version stamps to copied hooks and gitmessage files.
+- Documented full repository Gitleaks scans for release and import audits.
+
 ## v1.1.0 - 2026-05-12
 
 - Added `--repo PATH` for local installs and uninstalls targeting another repo.

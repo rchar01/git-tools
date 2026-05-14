@@ -5,6 +5,19 @@ All notable changes to `git-tools` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-05-14
+
+### Added
+
+- Added compact version stamps to copied hooks and gitmessage files.
+- Added README guidance for running full repository Gitleaks scans before
+  releases or after importing commits.
+
+### Changed
+
+- The Gitleaks pre-commit hook now uses `--no-banner` while keeping verbose scan
+  logs visible.
+
 ## [1.1.0] - 2026-05-12
 
 ### Added

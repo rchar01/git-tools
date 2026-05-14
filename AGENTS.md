@@ -43,7 +43,7 @@
 - Copy mode requires `--local --copy` and writes hooks to the target repo's real `.git/hooks` directory.
 - Copy mode must not change `core.hooksPath`; warn if it is set because `.git/hooks` may not run.
 - Copied gitmessage installs with `git config --local commit.template .gitmessage`.
-- Copy install must refuse to overwrite unmanaged hooks; managed files contain an `Installed by git-tools` marker.
+- Copy install must refuse to overwrite unmanaged hooks; managed files contain an `Installed by git-tools` marker with the install version.
 - Copy install may replace the legacy unmarked git-tools `pre-commit` hook that only runs the default Gitleaks command.
 - Copied `commit-msg` hooks call the validator from this checkout, so moving the checkout requires reinstalling.
 
@@ -59,4 +59,4 @@
 - Update `README.md` when install flags, hook behavior, Make targets, or test workflows change.
 - Update `NEWS.md` and `CHANGELOG.md` for release-visible changes.
 - Update `skills/git-commit-guidance/SKILL.md` when repository commit workflow guidance changes.
-- Keep `templates/gitmessage` and the repo-local `.gitmessage` in sync after template edits by running `bin/git-tools --gitmessage --local --copy`.
+- Refresh the repo-local `.gitmessage` after template edits by running `bin/git-tools --install --gitmessage --local --copy`.

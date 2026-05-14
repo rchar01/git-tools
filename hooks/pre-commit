@@ -10,7 +10,7 @@ if ! command -v gitleaks >/dev/null 2>&1; then
 fi
 
 if [ -n "${GITLEAKS_CONFIG:-}" ]; then
-  exec gitleaks git --pre-commit --staged --no-color --verbose --redact --config "$GITLEAKS_CONFIG"
+  exec gitleaks git --pre-commit --staged --no-banner --no-color --verbose --redact --config "$GITLEAKS_CONFIG"
 fi
 
-exec gitleaks git --pre-commit --staged --no-color --verbose --redact
+exec gitleaks git --pre-commit --staged --no-banner --no-color --verbose --redact
