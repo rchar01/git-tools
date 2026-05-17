@@ -2,6 +2,10 @@
 
 This file gives a short, release-oriented view of what changed between versions.
 
+## v1.2.1 - 2026-05-17
+
+- Added project branding assets and a transparent logo to the README.
+
 ## v1.2.0 - 2026-05-14
 
 - Suppressed the Gitleaks ASCII banner while keeping scan logs visible.

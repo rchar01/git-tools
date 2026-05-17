@@ -1,5 +1,9 @@
 # git-tools
 
+<div align="center">
+  <img src="assets/brand/git-tools-forge-avatar-transparent-512.png" width="256" alt="git-tools logo">
+</div>
+
 Personal Git hooks and workflow tools for safer, cleaner commits.
 
 This repository contains reusable Git hook entrypoints, a commit message
@@ -34,6 +38,8 @@ git-tools/
 │       └── verify.yml
 ├── LICENSE
 ├── CHANGELOG.md
+├── assets/
+│   └── brand/
 ├── hooks/
 │   ├── pre-commit
 │   └── commit-msg

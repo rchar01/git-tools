@@ -1,0 +1,116 @@
+:root {
+  /*
+    Git-related icon composition guidelines
+
+    These rules extend the base icon system for projects related to Git,
+    version control, repositories, commits, branches, merges, remotes,
+    diffs, release flow, or source-history automation.
+
+    The base visual language should remain unchanged:
+    calm neutral canvas, bold dark strokes, simple vector forms,
+    large readable silhouettes, and restrained accent use.
+
+    Git-specific color use
+    - Use Git orange only when the project is clearly Git-related.
+    - Git orange should act as a semantic accent, not as the default fill
+      for the entire icon.
+    - Preferred Git accent: #F1502F.
+    - Use Git orange for commit nodes, branch tips, merge indicators,
+      repository action marks, arrows, small status chips, or one key
+      functional element.
+    - Git orange should usually cover no more than 15–30% of the icon area.
+    - Do not let Git orange dominate the whole composition unless the icon is
+      explicitly a Git identity mark.
+    - Avoid using the official Git logo shape directly unless the icon is meant
+      to represent Git itself and attribution/licensing requirements are handled.
+    - For project-specific icons, prefer abstract Git metaphors:
+      branch graph, commit node, fork, merge path, repository block, diff slab,
+      tag marker, or sync arrow.
+
+    Git contrast and pairing
+    - Pair Git orange with the existing dark stroke color #3C3C43.
+    - Use the existing primary background #F6F6F7 for light icons.
+    - Use warm neutral fills from the base palette for repository/file forms.
+    - Use the deep Git tone sparingly for shadows, inner cuts, or small
+      contrast details when orange needs separation.
+    - Do not mix Git orange and lime accent at equal strength.
+    - If both accents are needed, make one clearly dominant and the other
+      secondary.
+    - For Git-related icons, Git orange should usually replace the lime accent
+      as the primary accent.
+
+    Git shape language
+    - Represent Git concepts with simplified topology, not detailed UI.
+    - Branch lines should be thick, rounded, and minimal.
+    - Commit nodes should be large enough to remain visible at 64px.
+    - Use no more than 3–4 commit nodes in a single icon.
+    - Avoid dense commit graphs, tiny labels, terminal text, file trees,
+      or realistic screenshots.
+    - Repository forms should be block-like, calm, and geometric.
+    - Merge or branch paths should read clearly as a silhouette.
+
+    Git icon examples
+    - Repository automation: neutral rounded repository block with one
+      Git-orange commit node or sync arrow.
+    - Branch tooling: dark rounded branch path with Git-orange active node.
+    - Release/tag tooling: neutral tag shape with small Git-orange branch mark.
+    - Diff tooling: two simple stacked slabs with one Git-orange changed region.
+    - Mirror/sync tooling: repository block with one bold circular arrow,
+      using Git orange only for the active direction.
+
+    Avoid
+    - Full Git logo clones for every Git-adjacent project.
+    - Overly literal network graphs with many nodes.
+    - Small commit hashes, labels, CLI text, or file names.
+    - Equal competition between Git orange and lime green.
+    - GitHub/GitLab colors unless the project is specifically about those
+      platforms rather than Git itself.
+  */
+
+  /* Base backgrounds */
+  --color-bg-primary: #F6F6F7;
+  --color-bg-secondary: #ECE9E2;
+  --color-surface: #D8D5CE;
+  --color-surface-soft: #C2BAB4;
+
+  /* Base text */
+  --color-text-primary: #3C3C43;
+  --color-text-secondary: #5E5D57;
+  --color-text-muted: #8A877F;
+
+  /* Base borders */
+  --color-border: #ACA9A1;
+  --color-divider: #C4B9B4;
+
+  /* Base accent */
+  --color-accent-primary: #B7D54F;
+  --color-accent-hover: #C5DC6B;
+  --color-accent-active: #9AA75D;
+  --color-accent-deep: #7C8448;
+
+  /* Git accent */
+  --color-git-orange: #F1502F;
+  --color-git-orange-soft: #F47A61;
+  --color-git-orange-muted: #C94A32;
+  --color-git-orange-deep: #9F3827;
+  --color-git-dark: #3E2C00;
+
+  /* Git semantic usage */
+  --color-git-commit: var(--color-git-orange);
+  --color-git-branch: var(--color-text-primary);
+  --color-git-merge: var(--color-git-orange-muted);
+  --color-git-repository-fill: var(--color-bg-secondary);
+  --color-git-repository-stroke: var(--color-text-primary);
+  --color-git-diff-added: var(--color-accent-primary);
+  --color-git-diff-changed: var(--color-git-orange);
+  --color-git-diff-removed: var(--color-git-orange-deep);
+
+  /* Dark UI */
+  --color-dark-surface: #48473C;
+  --color-near-black: #2E2D2A;
+
+  /* Supporting */
+  --color-highlight-warm: #F7C65F;
+  --color-dusty-mauve: #A9969B;
+  --color-pale-map-green: #CACF9F;
+}
