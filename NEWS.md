@@ -2,6 +2,11 @@
 
 This file gives a short, release-oriented view of what changed between versions.
 
+## v1.2.2 - 2026-05-23
+
+- Removed misleading git-tools template title/footer comments from the commit
+  message template.
+
 ## v1.2.1 - 2026-05-17
 
 - Added project branding assets and a transparent logo to the README.
