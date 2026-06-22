@@ -9,6 +9,8 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Improved the README structure with a branded HTML header, quick start,
+  command reference, shorter project structure, and license section.
 - Removed misleading git-tools template title/footer comments from the commit
   message template.
 

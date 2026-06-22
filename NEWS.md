@@ -4,6 +4,8 @@ This file gives a short, release-oriented view of what changed between versions.
 
 ## v1.2.2 - 2026-05-23
 
+- Improved the README structure with a branded HTML header, quick start,
+  command reference, shorter project structure, and license section.
 - Removed misleading git-tools template title/footer comments from the commit
   message template.
 
