@@ -82,31 +82,78 @@ COAUTHORED_RE = re.compile(
     r"^Co-authored-by: [^<>\n]+ <[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+>$"
 )
 
+SCISSORS_SUFFIX = " ------------------------ >8 ------------------------"
+AUTO_COMMENT_PREFIXES = "#;@!$%^&|:"
+
 
 # -----------------------------
 # Helpers
 # -----------------------------
 
-def git_config(name: str, default: str | None = None) -> str | None:
+def git_comment_setting() -> str:
     try:
-        value = subprocess.check_output(
-            ["git", "config", "--get", name],
+        output = subprocess.check_output(
+            [
+                "git",
+                "config",
+                "--null",
+                "--get-regexp",
+                r"^core\.comment(char|string)$",
+            ],
             text=True,
             stderr=subprocess.DEVNULL,
-        ).strip()
-        return value or default
+        )
     except subprocess.CalledProcessError:
-        return default
+        return "#"
+
+    records = [record for record in output.split("\0") if record]
+    _, value = records[-1].split("\n", 1)
+    return value or "#"
 
 
-def git_comment_prefix() -> str:
-    comment = (
-        git_config("core.commentString")
-        or git_config("core.commentChar")
-        or "#"
+def is_verbose_cut_line(
+    lines: list[str],
+    index: int,
+    comment_prefix: str,
+) -> bool:
+    if lines[index] != f"{comment_prefix}{SCISSORS_SUFFIX}":
+        return False
+
+    cursor = index + 1
+    while cursor < len(lines) and lines[cursor].startswith(comment_prefix):
+        cursor += 1
+
+    advisory_count = cursor - index - 1
+    return (
+        advisory_count >= 2
+        and cursor < len(lines)
+        and lines[cursor].startswith("diff --git ")
     )
 
-    if comment == "auto":
+
+def verbose_cut_index(lines: list[str], comment_prefix: str) -> int | None:
+    for index in range(len(lines)):
+        if is_verbose_cut_line(lines, index, comment_prefix):
+            return index
+
+    return None
+
+
+def git_comment_prefix(lines: list[str]) -> str:
+    comment = git_comment_setting()
+
+    if comment.lower() == "auto":
+        # Git does not expose its auto selection, but a verbose cut line does.
+        for index in range(len(lines) - 1, -1, -1):
+            line = lines[index]
+            if (
+                len(line) == len(SCISSORS_SUFFIX) + 1
+                and line[0] in AUTO_COMMENT_PREFIXES
+                and line[1:] == SCISSORS_SUFFIX
+                and is_verbose_cut_line(lines, index, line[0])
+            ):
+                return line[0]
+
         return "#"
 
     return comment
@@ -116,7 +163,12 @@ def read_commit_message(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8", errors="replace")
     lines = text.splitlines()
 
-    comment_prefix = git_comment_prefix()
+    comment_prefix = git_comment_prefix(lines)
+
+    # The commit-msg hook runs before Git removes a verbose diff from the file.
+    cut_index = verbose_cut_index(lines, comment_prefix)
+    if cut_index is not None:
+        lines = lines[:cut_index]
 
     # Ignore template/comment lines from .gitmessage.
     lines = [

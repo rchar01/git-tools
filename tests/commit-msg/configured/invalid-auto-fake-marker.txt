@@ -1,0 +1,11 @@
+fix(commit): Fix automatic marker selection
+
+# Keep this body line because Git cannot select the hash prefix.
+; ------------------------ >8 ------------------------
+This deliberately overlong body line must still be validated instead of being hidden by the earlier fake cut line.
+
+@ ------------------------ >8 ------------------------
+@ Do not modify or remove the line above.
+@ Everything below it will be ignored.
+diff --git a/example.txt b/example.txt
++this deliberately overlong diff line is below Git's actual automatically prefixed cut marker

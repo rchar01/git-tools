@@ -5,12 +5,33 @@ ROOT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)"
 CHECK="$ROOT_DIR/lib/git_tools/commit_msg_check.py"
 VALID_DIR="$ROOT_DIR/tests/commit-msg/valid"
 INVALID_DIR="$ROOT_DIR/tests/commit-msg/invalid"
+CONFIGURED_DIR="$ROOT_DIR/tests/commit-msg/configured"
 
 status=0
 
+# Prevent inherited command-scoped configuration from overriding fixtures.
+unset GIT_CONFIG GIT_CONFIG_PARAMETERS
+
+run_check() {
+  first_key=$1
+  first_value=$2
+  second_key=$3
+  second_value=$4
+  file=$5
+
+  GIT_CONFIG_NOSYSTEM=1 \
+    GIT_CONFIG_GLOBAL=/dev/null \
+    GIT_CONFIG_COUNT=2 \
+    GIT_CONFIG_KEY_0="$first_key" \
+    GIT_CONFIG_VALUE_0="$first_value" \
+    GIT_CONFIG_KEY_1="$second_key" \
+    GIT_CONFIG_VALUE_1="$second_value" \
+    python3 "$CHECK" "$file" >/dev/null 2>&1
+}
+
 echo "valid commit messages"
 for file in "$VALID_DIR"/*.txt; do
-  if python3 "$CHECK" "$file" >/dev/null 2>&1; then
+  if run_check core.commentChar ";" core.commentString "#" "$file"; then
     echo "  ok: $(basename "$file")"
   else
     echo "  fail: $(basename "$file") should be valid" >&2
@@ -21,12 +42,46 @@ done
 echo
 echo "invalid commit messages"
 for file in "$INVALID_DIR"/*.txt; do
-  if python3 "$CHECK" "$file" >/dev/null 2>&1; then
+  if run_check core.commentChar ";" core.commentString "#" "$file"; then
     echo "  fail: $(basename "$file") should be invalid" >&2
     status=1
   else
     echo "  ok: $(basename "$file")"
   fi
 done
+
+echo
+echo "configured comment prefixes"
+if run_check core.commentChar "#" core.commentString "// " \
+  "$CONFIGURED_DIR/verbose-diff-trailing-prefix.txt"; then
+  echo "  ok: verbose-diff-trailing-prefix.txt"
+else
+  echo "  fail: verbose-diff-trailing-prefix.txt should be valid" >&2
+  status=1
+fi
+
+if run_check core.commentString "#" core.commentChar auto \
+  "$CONFIGURED_DIR/verbose-diff-auto-prefix.txt"; then
+  echo "  ok: verbose-diff-auto-prefix.txt"
+else
+  echo "  fail: verbose-diff-auto-prefix.txt should be valid" >&2
+  status=1
+fi
+
+if run_check core.commentString "//" core.commentChar ";" \
+  "$CONFIGURED_DIR/verbose-diff-comment-char-last.txt"; then
+  echo "  ok: verbose-diff-comment-char-last.txt"
+else
+  echo "  fail: verbose-diff-comment-char-last.txt should be valid" >&2
+  status=1
+fi
+
+if run_check core.commentString "#" core.commentChar auto \
+  "$CONFIGURED_DIR/invalid-auto-fake-marker.txt"; then
+  echo "  fail: invalid-auto-fake-marker.txt should be invalid" >&2
+  status=1
+else
+  echo "  ok: invalid-auto-fake-marker.txt"
+fi
 
 exit "$status"

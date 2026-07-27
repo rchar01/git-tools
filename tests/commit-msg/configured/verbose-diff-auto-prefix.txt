@@ -1,0 +1,9 @@
+fix(commit): Fix automatic prefix handling
+
+# Keep this body line because Git selected a different comment prefix.
+
+; ------------------------ >8 ------------------------
+; Do not modify or remove the line above.
+; Everything below it will be ignored.
+diff --git a/example.txt b/example.txt
++this deliberately overlong diff line must be ignored when Git automatically selects its comment prefix

@@ -1,0 +1,7 @@
+fix(commit): Fix retained scissors handling
+
+Keep validating an exact scissors marker when it is ordinary message
+content rather than the start of Git's generated verbose section.
+
+# ------------------------ >8 ------------------------
+This deliberately overlong body line is retained by Git for a message supplied without editor cleanup.

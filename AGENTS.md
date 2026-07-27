@@ -49,8 +49,13 @@
 
 ## Commit Message Fixtures
 
+- The validator must ignore Git-generated verbose sections beginning at the
+  exact scissors marker while continuing to validate ordinary message content
+  that contains the same marker.
 - Valid commit messages go in `tests/commit-msg/valid/*.txt`.
 - Invalid commit messages go in `tests/commit-msg/invalid/*.txt`.
+- Configured-prefix fixtures go in `tests/commit-msg/configured/*.txt` and are
+  run explicitly with isolated Git configuration by `bin/test-commit-msg`.
 - Fixtures are full commit messages, not just subjects.
 - After changing validator rules or fixtures, run `make test` and usually `make verify`.
 

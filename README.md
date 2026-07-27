@@ -308,6 +308,8 @@ Body rules:
 - The body should explain why the change is needed, not just what changed.
 - Leading and trailing blank lines are ignored, matching Git's cleanup of
   editor/template padding around the commit message.
+- Git-generated verbose sections beginning at the exact scissors marker are
+  ignored so a diff added by `git commit -v` is not validated as body text.
 - When using `git commit -m`, pass a wrapped body as one body `-m` argument with
   literal newlines. Git treats repeated body `-m` flags as separate paragraphs.
 - Do not use one `-m` per wrapped body line; use one multi-line body `-m` or
@@ -400,6 +402,8 @@ Commit-message fixtures live in `tests/commit-msg/`:
 
 - Put valid examples in `tests/commit-msg/valid/*.txt`.
 - Put invalid examples in `tests/commit-msg/invalid/*.txt`.
+- Put comment-prefix cases in `tests/commit-msg/configured/*.txt`; the test
+  script runs these with isolated Git configuration.
 - Each fixture is a full commit message, not just a subject line.
 
 After adding or changing fixtures, run:

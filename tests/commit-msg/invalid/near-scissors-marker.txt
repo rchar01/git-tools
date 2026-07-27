@@ -1,0 +1,7 @@
+fix(commit): Fix near scissors handling
+
+Keep validating content after text that only resembles Git's exact cut
+line because Git would not discard this content.
+
+# ------------------------ >8 -----------------------
++this deliberately overlong line remains part of the message when the cut marker is not exact

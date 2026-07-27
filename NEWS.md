@@ -2,6 +2,11 @@
 
 This file gives a short, release-oriented view of what changed between versions.
 
+## v1.2.3 - 2026-07-27
+
+- Prevented Git-generated verbose diffs from being validated as commit body
+  text while preserving validation of ordinary scissors-marker content.
+
 ## v1.2.2 - 2026-05-23
 
 - Improved the README structure with a branded HTML header, quick start,

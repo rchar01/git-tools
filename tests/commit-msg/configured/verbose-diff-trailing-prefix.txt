@@ -1,0 +1,10 @@
+fix(commit): Fix custom prefix handling
+
+Preserve the configured comment prefix so Git's exact cut line is
+recognized even when that prefix ends with a space.
+
+//  ------------------------ >8 ------------------------
+// Do not modify or remove the line above.
+// Everything below it will be ignored.
+diff --git a/example.txt b/example.txt
++this deliberately overlong diff line must be ignored when the configured prefix has a trailing space

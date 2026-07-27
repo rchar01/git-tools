@@ -1,0 +1,10 @@
+fix(commit): Fix comment alias precedence
+
+Use the last configured comment alias so the emitted cut line matches
+Git's behavior when commentChar follows commentString.
+
+; ------------------------ >8 ------------------------
+; Do not modify or remove the line above.
+; Everything below it will be ignored.
+diff --git a/example.txt b/example.txt
++this deliberately overlong diff line must be ignored when commentChar is configured after commentString
