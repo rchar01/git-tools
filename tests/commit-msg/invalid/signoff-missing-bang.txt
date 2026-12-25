@@ -1,0 +1,7 @@
+feat(api): Rename the account key
+
+Clients need a consistent field name across both endpoints.
+
+BREAKING CHANGE: Read account_id instead of user_id.
+
+Signed-off-by: Example Developer <dev@example.com>

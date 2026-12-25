@@ -81,6 +81,16 @@ REFS_RE = re.compile(rf"^Refs: {REF_TARGET}(?:\s*/\s*{REF_TARGET})*$")
 COAUTHORED_RE = re.compile(
     r"^Co-authored-by: [^<>\n]+ <[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+>$"
 )
+SIGNOFF_RE = re.compile(r"^Signed-off-by: [^<>\s][^<>\n]* <[^<>\s@]+@[^<>\s@]+>$")
+
+TEMPLATE_HEADER_RE = re.compile(
+    r"^# ={50}\n"
+    r"(?:# git-tools commit template\n)?"
+    r"# [Ii]nstalled by git-tools(?:; safe to replace\.| \(\S+\))\n"
+    r"(?:# Managed file: safe to replace by running bin/git-tools again\.\n)?"
+    r"# ={50}$",
+    re.MULTILINE,
+)
 
 SCISSORS_SUFFIX = " ------------------------ >8 ------------------------"
 AUTO_COMMENT_PREFIXES = "#;@!$%^&|:"
@@ -139,7 +149,7 @@ def verbose_cut_index(lines: list[str], comment_prefix: str) -> int | None:
     return None
 
 
-def git_comment_prefix(lines: list[str]) -> str:
+def git_comment_prefix(lines: list[str]) -> str | None:
     comment = git_comment_setting()
 
     if comment.lower() == "auto":
@@ -154,7 +164,7 @@ def git_comment_prefix(lines: list[str]) -> str:
             ):
                 return line[0]
 
-        return "#"
+        return None
 
     return comment
 
@@ -163,12 +173,21 @@ def read_commit_message(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8", errors="replace")
     lines = text.splitlines()
 
-    comment_prefix = git_comment_prefix(lines)
+    detected_prefix = git_comment_prefix(lines)
+    comment_prefix = detected_prefix or "#"
 
     # The commit-msg hook runs before Git removes a verbose diff from the file.
     cut_index = verbose_cut_index(lines, comment_prefix)
     if cut_index is not None:
         lines = lines[:cut_index]
+
+    # A prefix of "# " leaves bare "#" lines. An unresolved auto selection
+    # can't guarantee that Git will strip the template either.
+    if detected_prefix != "#" and TEMPLATE_HEADER_RE.search("\n".join(lines)):
+        raise ValueError(
+            "remove the git-tools template instructions from the message; "
+            "Git may keep them with the current comment prefix"
+        )
 
     # Ignore template/comment lines from .gitmessage.
     lines = [
@@ -194,42 +213,25 @@ def looks_like_footer_line(line: str) -> bool:
         or line.startswith("Closes: ")
         or line.startswith("Refs: ")
         or line.startswith("Co-authored-by: ")
+        or line.startswith("Signed-off-by:")
     )
 
 
 def split_body_and_footer(
     content: list[tuple[int, str]],
 ) -> tuple[list[tuple[int, str]], list[tuple[int, str]]]:
-    """
-    Footer is recognized as the final paragraph when all non-blank lines in that
-    paragraph use one of the footer prefixes from the template.
-    """
-
-    def non_blank(block: list[tuple[int, str]]) -> list[tuple[int, str]]:
-        return [(number, line) for number, line in block if line.strip()]
-
-    def is_footer_block(block: list[tuple[int, str]]) -> bool:
-        visible = non_blank(block)
-        return bool(visible) and all(
-            looks_like_footer_line(line)
-            for _, line in visible
-        )
-
-    if is_footer_block(content):
-        return [], content
-
+    """Collect trailing paragraphs made entirely of supported footer lines."""
+    # Git can add a separate sign-off paragraph after a breaking-change footer.
+    # Only move the boundary at blank lines so prose stays in the body.
+    separator = len(content)
     for index in range(len(content) - 1, -1, -1):
         _, line = content[index]
+        if not line.strip():
+            separator = index
+        elif not looks_like_footer_line(line):
+            return content[:separator], content[separator + 1:]
 
-        if line.strip() == "":
-            possible_footer = content[index + 1:]
-
-            if is_footer_block(possible_footer):
-                return content[:index], possible_footer
-
-            break
-
-    return content, []
+    return [], content
 
 
 def first_word(text: str) -> str:
@@ -369,6 +371,13 @@ def validate_footer(
                     f"'Co-authored-by: Name <email@example.com>'"
                 )
 
+        elif line.startswith("Signed-off-by:"):
+            if not SIGNOFF_RE.match(line):
+                errors.append(
+                    f"footer line {line_number} must look like "
+                    f"'Signed-off-by: Name <email@example.com>'"
+                )
+
         else:
             errors.append(
                 f"footer line {line_number} uses an unsupported footer format"
@@ -429,8 +438,10 @@ def main() -> int:
     except OSError as exc:
         print(f"cannot read commit message file: {exc}", file=sys.stderr)
         return 1
-
-    errors = validate_commit_message(lines)
+    except ValueError as exc:
+        errors = [str(exc)]
+    else:
+        errors = validate_commit_message(lines)
 
     if errors:
         print("Invalid commit message:", file=sys.stderr)

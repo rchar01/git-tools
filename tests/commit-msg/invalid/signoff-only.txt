@@ -1,0 +1,3 @@
+fix(cli): Fix the output format
+
+Signed-off-by: Example Developer <dev@example.com>

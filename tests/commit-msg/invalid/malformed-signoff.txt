@@ -1,0 +1,5 @@
+fix(cli): Fix the output format
+
+Consumers need a stable field order for comparison.
+
+Signed-off-by: Example Developer

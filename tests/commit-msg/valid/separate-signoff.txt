@@ -1,0 +1,7 @@
+fix(cli)!: Remove the obsolete output flag
+
+The two output flags gave contradictory results when used together.
+
+BREAKING CHANGE: Use --format instead of --output.
+
+Signed-off-by: Example Developer <dev@example.com>

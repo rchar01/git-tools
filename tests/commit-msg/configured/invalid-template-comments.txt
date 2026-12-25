@@ -1,0 +1,9 @@
+fix(cli): Fix template cleanup
+
+The editor must keep the original message free of instructions.
+
+# ==================================================
+# Installed by git-tools; safe to replace.
+# ==================================================
+#
+# <type>(<scope>)!: <subject>
