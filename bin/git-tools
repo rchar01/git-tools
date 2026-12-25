@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-ROOT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)"
+ROOT_DIR="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)"
 HOOKS_DIR="$ROOT_DIR/hooks"
 TEMPLATE_FILE="$ROOT_DIR/templates/gitmessage"
 CHECK_FILE="$ROOT_DIR/lib/git_tools/commit_msg_check.py"
@@ -61,58 +61,56 @@ require_local_repo() {
   }
 }
 
-require_overwritable_hook() {
-  target="$1"
-
-  case "$target" in
-    */pre-commit)
-      is_legacy_pre_commit_hook "$target" && return 0
-      ;;
-  esac
-
-  if [ -e "$target" ] && ! has_marker "$target"; then
-    echo "error: refusing to overwrite existing hook: $target" >&2
-    echo "remove it first or use linked mode without --copy" >&2
-    exit 1
-  fi
-}
-
-has_marker() {
-  target="$1"
-
-  grep -q "$MARKER" "$target" || grep -q "$OLD_MARKER" "$target"
-}
-
-is_legacy_pre_commit_hook() {
-  target="$1"
-
-  [ -f "$target" ] || return 1
-
-  {
-    IFS= read -r line1 || return 1
-    IFS= read -r line2 || return 1
-    IFS= read -r line3 && return 1
-    [ "$line1" = "#!/bin/sh" ] && [ "$line2" = "exec gitleaks git --pre-commit --staged --no-color --verbose --redact" ]
-  } <"$target"
-}
-
-remove_managed_file() {
-  target="$1"
-
-  if [ -e "$target" ] && has_marker "$target"; then
-    rm -f "$target"
-  fi
+is_managed_file() {
+  # Match a complete install comment, including pre-versioned templates.
+  [ ! -L "$1" ] && [ -f "$1" ] &&
+    grep -Eq "^# ($MARKER|$OLD_MARKER)( \([^[:space:]]+\)|; safe to replace\.)?$" "$1"
 }
 
 is_missing_or_managed() {
-  target="$1"
+  { [ ! -e "$1" ] && [ ! -L "$1" ]; } || is_managed_file "$1"
+}
 
-  [ ! -e "$target" ] || has_marker "$target"
+require_overwritable_hook() {
+  is_missing_or_managed "$1" && return 0
+
+  case "$1" in
+    */pre-commit)
+      is_legacy_pre_commit_hook "$1" && return 0
+      ;;
+  esac
+
+  echo "error: refusing to overwrite existing hook: $1" >&2
+  echo "move it aside first or use linked mode without --copy" >&2
+  exit 1
+}
+
+require_overwritable_template() {
+  is_missing_or_managed "$1" && return 0
+
+  echo "error: refusing to overwrite existing template: $1" >&2
+  echo "move it aside first or omit --gitmessage" >&2
+  exit 1
+}
+
+is_legacy_pre_commit_hook() {
+  [ ! -L "$1" ] && [ -f "$1" ] || return 1
+  cmp -s "$1" - <<'EOF'
+#!/bin/sh
+exec gitleaks git --pre-commit --staged --no-color --verbose --redact
+EOF
+}
+
+remove_managed_file() {
+  if is_managed_file "$1"; then
+    rm -f "$1"
+  fi
 }
 
 write_copied_commit_msg_hook() {
   target="$1"
   version="$2"
+  quoted_check_file="$(git rev-parse --sq-quote "$CHECK_FILE")"
 
   cat >"$target" <<EOF
 #!/usr/bin/env sh
@@ -121,7 +119,7 @@ write_copied_commit_msg_hook() {
 # Calls the validator from the git-tools checkout.
 set -eu
 
-exec python3 '$CHECK_FILE' "\$1"
+exec python3 ${quoted_check_file# } "\$1"
 EOF
 }
 
@@ -153,10 +151,51 @@ write_copied_gitmessage() {
 }
 
 warn_if_hooks_path_set() {
-  hooks_path="$(git_local config --local --get core.hooksPath 2>/dev/null || true)"
+  if hooks_path="$(git_local config --get core.hooksPath)"; then
+    echo "warning: core.hooksPath is set to $hooks_path; Git may not run hooks copied to $target_hooks_dir" >&2
+  fi
+}
 
-  if [ -n "$hooks_path" ]; then
-    echo "warning: core.hooksPath is set to $hooks_path; Git may not run hooks copied to .git/hooks" >&2
+warn_if_template_prefix_conflicts() {
+  set -- --get-regexp '^core\.comment(char|string)$'
+  if [ "$scope" = "--global" ]; then
+    set -- --global --includes "$@"
+  fi
+
+  # Git uses the last of the two aliases. Even a trailing space matters.
+  setting="$(git_local config "$@" | tail -n 1)"
+  case "${setting#* }" in
+    ""|"#") return 0 ;;
+  esac
+  echo "warning: the git-tools template uses '#'; Git may keep its instructions with the configured comment prefix" >&2
+}
+
+unset_linked_config() {
+  git_local config "$scope" --fixed-value --unset-all "$1" "$2" || {
+    status=$?
+    # With --unset-all, Git returns 5 when no value matches.
+    [ "$status" -eq 5 ] || return "$status"
+  }
+}
+
+uninstall_copied_template() {
+  is_missing_or_managed "$target_template" || return 0
+
+  # A managed file alone is insufficient: this repo must still reference it.
+  matched=0
+  for value in .gitmessage "$target_template"; do
+    if git_local config --local --fixed-value --get-all commit.template "$value" >/dev/null; then
+      git_local config --local --fixed-value --unset-all commit.template "$value"
+      matched=1
+    else
+      status=$?
+      # --get-all returns 1 for a missing match.
+      [ "$status" -eq 1 ] || return "$status"
+    fi
+  done
+
+  if [ "$matched" = "1" ]; then
+    remove_managed_file "$target_template"
   fi
 }
 
@@ -189,7 +228,10 @@ while [ $# -gt 0 ]; do
       ;;
     --repo)
       shift
-      [ $# -gt 0 ] || usage
+      if [ $# -eq 0 ] || [ -z "$1" ]; then
+        echo "error: --repo requires a non-empty path" >&2
+        exit 2
+      fi
       repo="$1"
       ;;
     -h|--help)
@@ -221,7 +263,41 @@ if [ "$scope" = "--local" ]; then
   require_local_repo
 fi
 
+if [ "$copy_files" = "1" ]; then
+  target_worktree="$(git_local rev-parse --show-toplevel)"
+  target_template="$target_worktree/.gitmessage"
+
+  if [ "$install_hooks" = "1" ]; then
+    # --git-path hooks would follow core.hooksPath. Always copy to Git's default.
+    common_dir="$(git_local rev-parse --git-common-dir)"
+    case "$common_dir" in
+      /*) ;;
+      *) common_dir="${repo:-.}/$common_dir" ;;
+    esac
+    common_dir="$(CDPATH='' cd -P -- "$common_dir" && pwd -P)"
+    target_hooks_dir="$common_dir/hooks"
+    git_dir="$(git_local rev-parse --absolute-git-dir)"
+    if [ "$git_dir" != "$common_dir" ]; then
+      echo "warning: hooks in $target_hooks_dir are shared by all worktrees" >&2
+    fi
+  fi
+fi
+
 if [ "$action" = "install" ]; then
+  if [ "$copy_files" = "1" ]; then
+    if [ "$install_gitmessage" = "1" ]; then
+      require_overwritable_template "$target_template"
+    fi
+    if [ "$install_hooks" = "1" ]; then
+      require_overwritable_hook "$target_hooks_dir/pre-commit"
+      require_overwritable_hook "$target_hooks_dir/commit-msg"
+    fi
+  fi
+
+  if [ "$install_gitmessage" = "1" ]; then
+    warn_if_template_prefix_conflicts
+  fi
+
   chmod +x \
     "$HOOKS_DIR/pre-commit" \
     "$HOOKS_DIR/commit-msg" \
@@ -229,15 +305,10 @@ if [ "$action" = "install" ]; then
 fi
 
 if [ "$action" = "install" ] && [ "$copy_files" = "1" ]; then
-  target_hooks_dir="$(git_local rev-parse --absolute-git-dir)/hooks"
-  target_worktree="$(git_local rev-parse --show-toplevel)"
-  target_template="$target_worktree/.gitmessage"
   install_version="$(git_tools_version)"
 
   if [ "$install_hooks" = "1" ]; then
     mkdir -p "$target_hooks_dir"
-    require_overwritable_hook "$target_hooks_dir/pre-commit"
-    require_overwritable_hook "$target_hooks_dir/commit-msg"
     write_copied_pre_commit_hook "$target_hooks_dir/pre-commit" "$install_version"
     write_copied_commit_msg_hook "$target_hooks_dir/commit-msg" "$install_version"
     chmod +x "$target_hooks_dir/pre-commit" "$target_hooks_dir/commit-msg"
@@ -275,21 +346,14 @@ if [ "$action" = "install" ]; then
 fi
 
 if [ "$copy_files" = "1" ]; then
-  target_hooks_dir="$(git_local rev-parse --absolute-git-dir)/hooks"
-  target_worktree="$(git_local rev-parse --show-toplevel)"
-  target_template="$target_worktree/.gitmessage"
-  configured_template="$(git_local config --local --get commit.template 2>/dev/null || true)"
+  # Finish Git config writes before removing any selected files.
+  if [ "$install_gitmessage" = "1" ]; then
+    uninstall_copied_template
+  fi
 
   if [ "$install_hooks" = "1" ]; then
     remove_managed_file "$target_hooks_dir/pre-commit"
     remove_managed_file "$target_hooks_dir/commit-msg"
-  fi
-
-  if [ "$install_gitmessage" = "1" ]; then
-    if { [ "$configured_template" = ".gitmessage" ] || [ "$configured_template" = "$target_template" ]; } && is_missing_or_managed "$target_template"; then
-      remove_managed_file "$target_template"
-      git_local config --local --unset commit.template 2>/dev/null || true
-    fi
   fi
 
   echo "removed git-tools"
@@ -299,11 +363,11 @@ if [ "$copy_files" = "1" ]; then
 fi
 
 if [ "$install_hooks" = "1" ]; then
-  git_local config "$scope" --unset core.hooksPath 2>/dev/null || true
+  unset_linked_config core.hooksPath "$HOOKS_DIR"
 fi
 
 if [ "$install_gitmessage" = "1" ]; then
-  git_local config "$scope" --unset commit.template 2>/dev/null || true
+  unset_linked_config commit.template "$TEMPLATE_FILE"
 fi
 
 echo "removed git-tools"

@@ -44,7 +44,8 @@ echo
 show_git_config commit.template
 
 if git rev-parse --git-dir >/dev/null 2>&1; then
-  hooks_dir="$(git rev-parse --absolute-git-dir)/hooks"
+  common_dir="$(git rev-parse --git-common-dir)"
+  hooks_dir="$(CDPATH='' cd -P -- "$common_dir" && pwd -P)/hooks"
   worktree="$(git rev-parse --show-toplevel)"
 
   echo

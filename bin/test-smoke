@@ -1,20 +1,29 @@
 #!/usr/bin/env sh
 set -eu
 
-ROOT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)"
+ROOT_DIR="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)"
 GIT_TOOLS="$ROOT_DIR/bin/git-tools"
-REPO="${TMPDIR:-/tmp}/git-tools-smoke-test-$$"
-SKILLS_TEST_DIR="${TMPDIR:-/tmp}/git-tools-skills-test-$$"
+tmp_parent="$(CDPATH='' cd -P -- "${TMPDIR:-/tmp}" && pwd -P)"
+test_dir="$(mktemp -d "${tmp_parent%/}/git-tools-smoke-test-XXXXXXXXXX")"
+trap 'rm -rf "$test_dir"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
-cleanup() {
-  rm -rf "$REPO"
-  rm -rf "$SKILLS_TEST_DIR"
-}
+# Git hooks can export paths that override even an explicit git -C target.
+repo_vars="$(git rev-parse --local-env-vars)"
+for name in $repo_vars; do
+  unset "$name"
+done
+unset GIT_TEMPLATE_DIR GIT_QUARANTINE_PATH GIT_DEFAULT_HASH GIT_DEFAULT_REF_FORMAT
+unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_AUTHOR_DATE
+unset GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL GIT_COMMITTER_DATE
+export HOME="$test_dir" TMPDIR="$test_dir" GIT_CONFIG_NOSYSTEM=1 GIT_OPTIONAL_LOCKS=0
+export XDG_CONFIG_HOME="$HOME/.config" GIT_CONFIG_GLOBAL="$HOME/.gitconfig"
 
-trap cleanup EXIT HUP INT TERM
-
-cleanup
-git init "$REPO" >/dev/null
+cd "$test_dir"
+REPO="$test_dir/repo"
+git init -q "$REPO"
 
 if "$GIT_TOOLS" --hooks --global --repo "$REPO" >/dev/null 2>&1; then
   echo "expected --repo without --local to fail" >&2
@@ -29,10 +38,206 @@ test "$(git -C "$REPO" config --local --get commit.template)" = "$ROOT_DIR/templ
 test -z "$(git -C "$REPO" config --local --get core.hooksPath 2>/dev/null || true)"
 test -z "$(git -C "$REPO" config --local --get commit.template 2>/dev/null || true)"
 
+git -C "$REPO" config --local core.hooksPath project-hooks
+git -C "$REPO" config --local commit.template project-template
+"$GIT_TOOLS" --uninstall --hooks --gitmessage --local --repo "$REPO" >/dev/null
+test "$(git -C "$REPO" config --local --get core.hooksPath)" = project-hooks
+test "$(git -C "$REPO" config --local --get commit.template)" = project-template
+
+(
+  # Keep the global fixtures out of subsequent local tests.
+  export HOME="$REPO/home"
+  export XDG_CONFIG_HOME="$HOME/.config" GIT_CONFIG_GLOBAL="$HOME/.gitconfig"
+  mkdir "$HOME"
+  "$GIT_TOOLS" --uninstall --hooks --gitmessage --global >/dev/null
+  git config --global core.hooksPath "$ROOT_DIR/hooks-other"
+  git config --global --add core.hooksPath "$ROOT_DIR/hooks"
+  git config --global --add core.hooksPath "$ROOT_DIR/hooks"
+  git config --global commit.template "$ROOT_DIR/templates/gitmessage"
+  git config --global --add commit.template global-template
+  "$GIT_TOOLS" --uninstall --hooks --gitmessage --global >/dev/null
+  "$GIT_TOOLS" --uninstall --hooks --gitmessage --global >/dev/null
+  test "$(git config --global --get-all core.hooksPath)" = "$ROOT_DIR/hooks-other"
+  test "$(git config --global --get-all commit.template)" = global-template
+
+  expect_repo_error() {
+    if (cd "$REPO" && "$@") >/dev/null 2>"$REPO/error"; then
+      echo "expected --repo to reject a missing or empty path" >&2
+      exit 1
+    fi
+    grep -Fq -- "--repo requires a non-empty path" "$REPO/error"
+  }
+  cp "$GIT_CONFIG_GLOBAL" "$REPO/global.before"
+  cp "$REPO/.git/config" "$REPO/local.before"
+  expect_repo_error "$GIT_TOOLS" --install --hooks --repo ""
+  expect_repo_error "$GIT_TOOLS" --uninstall --hooks --local --repo
+  for wrapper in install-hooks uninstall-hooks; do
+    expect_repo_error "$ROOT_DIR/bin/$wrapper" --local --repo ""
+    expect_repo_error "$ROOT_DIR/bin/$wrapper" --local --repo
+  done
+  cmp "$REPO/global.before" "$GIT_CONFIG_GLOBAL"
+  cmp "$REPO/local.before" "$REPO/.git/config"
+
+  # A detached worktree needs a commit object, even without a checkout.
+  main="$HOME/main"
+  linked="$HOME/linked project"
+  git init -q "$main"
+  tree="$(git -C "$main" mktree </dev/null)"
+  tip="$(git -C "$main" -c user.name=Test -c user.email=test@example.com commit-tree -m fixture "$tree")"
+  git -C "$main" worktree add -q --detach --no-checkout "$linked" "$tip"
+  private_hooks="$(git -C "$linked" rev-parse --absolute-git-dir)/hooks"
+  mkdir -p "$private_hooks" "$linked/subdir"
+  printf '%s\n' '# Installed by git-tools (old)' >"$private_hooks/pre-commit"
+
+  cd "$HOME"
+  "$GIT_TOOLS" --install --hooks --local --copy --repo "linked project/subdir" \
+    >/dev/null 2>"$REPO/warnings"
+  grep -Fq "shared by all worktrees" "$REPO/warnings"
+  grep -Fq "core.hooksPath is set to $ROOT_DIR/hooks-other" "$REPO/warnings"
+  cmp "$REPO/global.before" "$GIT_CONFIG_GLOBAL"
+  test -z "$(git -C "$linked" config --local --get core.hooksPath || true)"
+  test -f "$main/.git/hooks/pre-commit"
+  test -f "$main/.git/hooks/commit-msg"
+  test ! -e "$private_hooks/commit-msg"
+  (cd "$linked/subdir" && "$ROOT_DIR/bin/doctor") >"$REPO/doctor"
+  grep -Fq "($main/.git/hooks/commit-msg)" "$REPO/doctor"
+
+  "$GIT_TOOLS" --uninstall --hooks --local --copy --repo "$linked" \
+    >/dev/null 2>"$REPO/warnings"
+  grep -Fq "shared by all worktrees" "$REPO/warnings"
+  test ! -e "$main/.git/hooks/pre-commit"
+  test ! -e "$main/.git/hooks/commit-msg"
+  test "$(cat "$private_hooks/pre-commit")" = '# Installed by git-tools (old)'
+
+  git config --global core.commentChar ";"
+  "$GIT_TOOLS" --install --gitmessage --global >/dev/null 2>"$REPO/warnings"
+  grep -Fq "git-tools template uses '#'" "$REPO/warnings"
+  test "$(git config --global --get core.commentChar)" = ";"
+
+  git -C "$main" config --local core.commentString "#"
+  "$GIT_TOOLS" --install --gitmessage --local --repo "$main" >/dev/null 2>"$REPO/warnings"
+  test ! -s "$REPO/warnings"
+  git -C "$main" config --local core.commentString "# "
+  "$GIT_TOOLS" --install --gitmessage --local --copy --repo "$main" >/dev/null 2>"$REPO/warnings"
+  grep -Fq "git-tools template uses '#'" "$REPO/warnings"
+  test "$(git -C "$main" config --local --get core.commentString)" = "# "
+  {
+    printf 'fix: Fix parser output\n\n'
+    cat "$main/.gitmessage"
+  } >"$main/message"
+  if (cd "$main" && "$ROOT_DIR/hooks/commit-msg" message) 2>"$REPO/error"; then
+    echo "expected leftover template comments to be rejected" >&2
+    exit 1
+  fi
+  grep -Fq "remove the git-tools template instructions" "$REPO/error"
+  git -C "$main" config --local core.commentString auto
+  "$GIT_TOOLS" --install --gitmessage --local --repo "$main" >/dev/null 2>"$REPO/warnings"
+  grep -Fq "git-tools template uses '#'" "$REPO/warnings"
+  test "$(git -C "$main" config --local --get core.commentString)" = auto
+)
+
+git -C "$REPO" config --local core.hooksPath "$ROOT_DIR/hooks"
+git -C "$REPO" config --local commit.template "$ROOT_DIR/templates/gitmessage"
+: >"$REPO/.git/config.lock"
+if "$GIT_TOOLS" --uninstall --hooks --local --repo "$REPO" >/dev/null 2>&1; then
+  echo "expected linked uninstall to report a locked Git config" >&2
+  exit 1
+fi
+rm "$REPO/.git/config.lock"
+test "$(git -C "$REPO" config --local --get core.hooksPath)" = "$ROOT_DIR/hooks"
+"$GIT_TOOLS" --uninstall --hooks --local --repo "$REPO" >/dev/null
+test "$(git -C "$REPO" config --local --get commit.template)" = "$ROOT_DIR/templates/gitmessage"
+
+expect_template_refusal() {
+  if "$GIT_TOOLS" --install --gitmessage --local --copy --repo "$REPO" "$@" \
+    >/dev/null 2>"$REPO/error"; then
+    echo "expected copy install to preserve the existing .gitmessage" >&2
+    exit 1
+  fi
+  grep -Fq "refusing to overwrite existing template:" "$REPO/error"
+  cmp "$REPO/config.before" "$REPO/.git/config"
+  test ! -e "$REPO/.git/hooks/pre-commit"
+  test ! -e "$REPO/.git/hooks/commit-msg"
+}
+
+git -C "$REPO" config --local commit.template project-template
+cp "$REPO/.git/config" "$REPO/config.before"
+printf '%s\n' '# Project template, not installed by git-tools' \
+  '# Installed by git-tools (v1.2.3) (locally maintained)' >"$REPO/project-template"
+cp "$REPO/project-template" "$REPO/.gitmessage"
+expect_template_refusal
+expect_template_refusal --hooks
+cmp "$REPO/project-template" "$REPO/.gitmessage"
+
+rm "$REPO/.gitmessage"
+cp "$ROOT_DIR/templates/gitmessage" "$REPO/old-template"
+ln -s old-template "$REPO/.gitmessage"
+expect_template_refusal --hooks
+test -L "$REPO/.gitmessage"
+cmp "$ROOT_DIR/templates/gitmessage" "$REPO/old-template"
+rm "$REPO/old-template"
+expect_template_refusal
+test -L "$REPO/.gitmessage"
+test ! -e "$REPO/old-template"
+rm "$REPO/.gitmessage"
+mkdir "$REPO/.gitmessage"
+expect_template_refusal --hooks
+rmdir "$REPO/.gitmessage"
+
 cat >"$REPO/.git/hooks/pre-commit" <<'EOF'
 #!/bin/sh
 exec gitleaks git --pre-commit --staged --no-color --verbose --redact
 EOF
+
+expect_hook_refusal() {
+  if "$GIT_TOOLS" --install --hooks --gitmessage --local --copy --repo "$REPO" \
+    >/dev/null 2>"$REPO/error"; then
+    echo "expected copy install to preserve the existing $1 hook" >&2
+    exit 1
+  fi
+  grep -Fq "refusing to overwrite existing hook: $REPO/.git/hooks/$1" "$REPO/error"
+  test ! -e "$REPO/.gitmessage"
+  cmp "$REPO/config.before" "$REPO/.git/config"
+}
+
+pre="$REPO/.git/hooks/pre-commit"
+msg="$REPO/.git/hooks/commit-msg"
+cp "$pre" "$REPO/legacy"
+printf '%s' '# local notes' >>"$pre"
+expect_hook_refusal pre-commit
+test "$(tail -n 1 "$pre")" = '# local notes'
+cp "$REPO/legacy" "$pre"
+
+cp "$REPO/project-template" "$msg"
+expect_hook_refusal commit-msg
+cmp "$REPO/legacy" "$pre"
+cp "$msg" "$REPO/.gitmessage"
+git -C "$REPO" config --local commit.template .gitmessage
+"$GIT_TOOLS" --uninstall --hooks --gitmessage --local --copy --repo "$REPO" >/dev/null
+cmp "$REPO/project-template" "$msg"
+cmp "$REPO/project-template" "$REPO/.gitmessage"
+test "$(git -C "$REPO" config --local --get commit.template)" = .gitmessage
+rm "$msg" "$REPO/.gitmessage"
+
+cp "$REPO/.git/config" "$REPO/config.before"
+cp "$ROOT_DIR/templates/gitmessage" "$REPO/managed"
+ln -s "$REPO/managed" "$msg"
+expect_hook_refusal commit-msg
+ln -s "$REPO/managed" "$REPO/.gitmessage"
+"$GIT_TOOLS" --uninstall --hooks --gitmessage --local --copy --repo "$REPO" >/dev/null
+test -L "$msg"
+test -L "$REPO/.gitmessage"
+cmp "$ROOT_DIR/templates/gitmessage" "$REPO/managed"
+cmp "$REPO/config.before" "$REPO/.git/config"
+rm "$REPO/.gitmessage" "$REPO/managed"
+expect_hook_refusal commit-msg
+test -L "$msg"
+test ! -e "$REPO/managed"
+rm "$msg"
+mkdir "$msg"
+expect_hook_refusal commit-msg
+rmdir "$msg"
+printf '%s\n' '# installed by git-tools' >"$msg"
 
 "$GIT_TOOLS" --hooks --local --copy --repo "$REPO" >/dev/null
 test -e "$REPO/.git/hooks/pre-commit"
@@ -40,18 +245,70 @@ test -e "$REPO/.git/hooks/commit-msg"
 grep -q "Installed by git-tools (" "$REPO/.git/hooks/pre-commit"
 grep -q "Installed by git-tools (" "$REPO/.git/hooks/commit-msg"
 
+git -C "$REPO" config --local commit.template project-template
 "$GIT_TOOLS" --gitmessage --local --copy --repo "$REPO" >/dev/null
 test "$(git -C "$REPO" config --local --get commit.template)" = .gitmessage
 test -e "$REPO/.gitmessage"
 grep -q "Installed by git-tools (" "$REPO/.gitmessage"
 
+"$GIT_TOOLS" --install --hooks --gitmessage --local --copy --repo "$REPO" >/dev/null
+grep -q "Installed by git-tools (" "$REPO/.gitmessage"
+cp "$ROOT_DIR/templates/gitmessage" "$REPO/.gitmessage"
+"$GIT_TOOLS" --install --gitmessage --local --copy --repo "$REPO" >/dev/null
+grep -q "Installed by git-tools (" "$REPO/.gitmessage"
+
+cp "$REPO/.git/config" "$REPO/config.before"
+cp "$REPO/.gitmessage" "$REPO/template.before"
+: >"$REPO/.git/config.lock"
+if "$GIT_TOOLS" --uninstall --hooks --gitmessage --local --copy --repo "$REPO" \
+  >/dev/null 2>"$REPO/error"; then
+  echo "expected copied uninstall to report a locked Git config" >&2
+  exit 1
+fi
+rm "$REPO/.git/config.lock"
+test -s "$REPO/error"
+cmp "$REPO/config.before" "$REPO/.git/config"
+cmp "$REPO/template.before" "$REPO/.gitmessage"
+test -f "$pre"
+test -f "$msg"
+
 "$GIT_TOOLS" --uninstall --hooks --gitmessage --local --copy --repo "$REPO" >/dev/null
 test ! -e "$REPO/.git/hooks/pre-commit"
 test ! -e "$REPO/.git/hooks/commit-msg"
 test ! -e "$REPO/.gitmessage"
+test -z "$(git -C "$REPO" config --local --get-all commit.template || true)"
 
-SKILLS_DIR="$SKILLS_TEST_DIR" "$ROOT_DIR/scripts/install-skill" >/dev/null
-test -e "$SKILLS_TEST_DIR/git-commit-guidance/SKILL.md"
+# Remove matching settings even if the template is already gone.
+git -C "$REPO" config --local --add commit.template .gitmessage
+git -C "$REPO" config --local --add commit.template project-template
+"$GIT_TOOLS" --uninstall --gitmessage --local --copy --repo "$REPO" >/dev/null
+test "$(git -C "$REPO" config --local --get-all commit.template)" = project-template
+cp "$REPO/template.before" "$REPO/.gitmessage"
+"$GIT_TOOLS" --uninstall --gitmessage --local --copy --repo "$REPO" >/dev/null
+cmp "$REPO/template.before" "$REPO/.gitmessage"
 
-SKILLS_DIR="$SKILLS_TEST_DIR" "$ROOT_DIR/scripts/uninstall-skill" >/dev/null
-test ! -e "$SKILLS_TEST_DIR/git-commit-guidance"
+wrapped_repo="$REPO/project [1]"
+git init -q "$wrapped_repo"
+git init -q "$REPO/project 1"
+"$ROOT_DIR/bin/install-hooks" --local --repo "$wrapped_repo" --no-template >/dev/null
+test "$(git -C "$wrapped_repo" config --local --get core.hooksPath)" = "$ROOT_DIR/hooks"
+test -z "$(git -C "$wrapped_repo" config --local --get commit.template || true)"
+"$ROOT_DIR/bin/uninstall-hooks" --local --repo "$wrapped_repo" >/dev/null
+test -z "$(git -C "$wrapped_repo" config --local --get core.hooksPath || true)"
+"$ROOT_DIR/bin/install-hooks" --local --copy --repo "$wrapped_repo" >/dev/null
+test -f "$wrapped_repo/.gitmessage"
+git -C "$wrapped_repo" config --local --add commit.template .gitmessage
+git -C "$wrapped_repo" config --local --add commit.template "$wrapped_repo/.gitmessage"
+git -C "$wrapped_repo" config --local --add commit.template "$REPO/project 1/.gitmessage"
+"$ROOT_DIR/bin/uninstall-hooks" --local --copy --repo "$wrapped_repo" >/dev/null
+test "$(git -C "$wrapped_repo" config --local --get-all commit.template)" = "$REPO/project 1/.gitmessage"
+test ! -e "$wrapped_repo/.gitmessage"
+test ! -e "$wrapped_repo/.git/hooks/commit-msg"
+
+# Invoke the scripts through sh because the temporary filesystem may be noexec.
+checkout="$REPO/Developer's tools"
+mkdir -p "$checkout/bin"
+cp "$GIT_TOOLS" "$checkout/bin/git-tools"
+cp -R "$ROOT_DIR/hooks" "$ROOT_DIR/lib" "$checkout/"
+sh "$checkout/bin/git-tools" --install --local --copy --hooks --repo "$wrapped_repo" >/dev/null
+(cd "$wrapped_repo" && sh .git/hooks/commit-msg "$ROOT_DIR/tests/commit-msg/valid/fix-no-scope.txt")
