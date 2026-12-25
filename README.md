@@ -14,8 +14,7 @@
 
 `git-tools` is a small CLI and hook collection for installing reusable Git
 workflow guardrails. It provides a Gitleaks `pre-commit` hook, a Python-backed
-`commit-msg` validator, a commit message template, installer smoke tests, and
-optional agent guidance for safer `git commit` commands.
+`commit-msg` validator, a commit message template, and installer smoke tests.
 
 Use it when you want the same commit hygiene checks across personal projects or
 when you need to copy managed hooks into a repository's `.git/hooks` directory.
@@ -27,12 +26,12 @@ when you need to copy managed hooks into a repository's `.git/hooks` directory.
 - Provide a reusable commit message template.
 - Install hooks and gitmessage globally, locally, or by copying into a repo.
 - Target another repository with `--repo PATH` for local installs.
-- Ship installable agent guidance for hook-friendly commit commands.
 - Run local diagnostics, fixture tests, and installer smoke tests.
 
 ## Requirements
 
-- Git
+- Git (2.30+ for linked uninstall and copied template uninstall;
+  2.45+ for `core.commentString`)
 - POSIX-compatible shell
 - Python 3.10+
 - Gitleaks, required for the `pre-commit` hook. Install it from
@@ -61,6 +60,23 @@ Check the installation:
 Linked install is the default. Git points at files in this checkout, so future
 updates to `git-tools` apply without reinstalling.
 
+## Bootstrap This Checkout
+
+To work on `git-tools` itself, run this from the root of your clone:
+
+```sh
+make bootstrap
+```
+
+This runs `bin/git-tools --install --hooks --gitmessage --local --copy`,
+then `bin/doctor`, then `make verify`. It sets the local `commit.template`
+to `.gitmessage` and leaves `core.hooksPath` unchanged. Check the diagnostics
+for an existing hooks path that may redirect Git.
+
+Run it again to refresh the copies after an update. The version stamp in
+the tracked `.gitmessage` can change, so review `git diff -- .gitmessage`
+before staging. For routine checks without reinstalling, use `make verify`.
+
 ## Command Reference
 
 ```sh
@@ -76,11 +92,27 @@ git-tools [--install|--uninstall] [--hooks] [--gitmessage] [--global|--local] [-
 | `--global` | Use global Git config. This is the default scope. |
 | `--local` | Use local Git config for the current repository. |
 | `--copy` | Copy files into the local repository. Requires `--local`. |
-| `--repo PATH` | Target another local Git repository. Requires `--local`. |
+| `--repo PATH` | Target another local Git repository. Requires `--local` and a non-empty path. |
 
 Choose at least one target: `--hooks`, `--gitmessage`, or both.
 
 ## Installation Modes
+
+The bundled template uses `#` for comments. If you set `core.commentChar`
+or `core.commentString` to another prefix or `auto`, Git may keep the
+instructions in the commit. Template installs warn without changing these
+settings. Global installs check global configuration; local installs check
+the target repository's effective configuration.
+
+Git versions before 2.45 ignore `core.commentString`, while `git-tools`
+uses the last configured value of either comment setting. With older Git,
+use only `core.commentChar` and choose a single ASCII character.
+
+If `commit-msg` detects the bundled header with a different comment prefix,
+remove the template instructions from the message and retry. This also
+applies when `auto` is set and the hook cannot tell which prefix Git chose.
+Ordinary `#` lines still count as text with an explicit non-`#` prefix. To
+keep a custom prefix, install only `--hooks` and use a matching template.
 
 ### Linked Install
 
@@ -152,14 +184,29 @@ cd /path/to/project
 ~/.local/share/git-tools/bin/git-tools --install --gitmessage --local --copy
 ```
 
-Copy mode does not change `core.hooksPath`. If `core.hooksPath` is set, Git may
-not run hooks copied to `.git/hooks`, and the installer prints a warning.
+Copy mode leaves `core.hooksPath` unchanged. The installer warns if the
+effective setting, including a global one, may direct Git to other hooks.
 
-Copy mode refuses to overwrite existing `pre-commit` or `commit-msg` hooks
-unless they were previously installed by `git-tools`. It also upgrades the
-legacy unmarked git-tools `pre-commit` hook that only runs the default Gitleaks
-scan. Copied hooks and gitmessage include a compact `git-tools` version in the
-managed-file comment.
+Git shares its default hooks directory across worktrees. Installing or
+removing copied hooks from a linked worktree affects the other worktrees
+too. The installer warns and prints the shared directory. It leaves files
+from older installs in the worktree's private Git directory untouched.
+
+Worktrees also share the local `commit.template` setting. Copy mode writes
+`.gitmessage` only in the target worktree, so other worktrees may point to
+a missing file. Uninstalling from a worktree with a managed or missing
+template can clear the shared `.gitmessage` setting while leaving other
+worktrees' files in place. To share one template, use a linked install
+for `--gitmessage`.
+
+Copy mode checks all selected destinations before writing hooks or the
+template. It replaces only regular files with a complete `git-tools` install
+comment, such as `# Installed by git-tools (v1.2.3)`. The one exception is
+the exact two-line legacy `pre-commit` hook that runs the default Gitleaks
+scan. Any extra content prevents that upgrade.
+
+An unmanaged file, symlink (including a dangling one), or directory stops
+the install. To keep your own `.gitmessage`, omit `--gitmessage`.
 
 The copied `commit-msg` hook still calls the validator from this `git-tools`
 checkout, so moving or deleting the checkout requires reinstalling.
@@ -174,32 +221,26 @@ gitmessage by default:
 ~/.local/share/git-tools/bin/uninstall-hooks --local --copy
 ```
 
-Use `--no-template` with `install-hooks` to install only hooks.
-
-## Agent Commit Skill
-
-The bundled `git-commit-guidance` skill gives agents global guidance for safe
-Git commits, hook-friendly message bodies, and correct `git commit -m` wrapping.
-
-Install it globally:
+Use `--no-template` with `install-hooks` to install only hooks. Both wrappers
+accept `--repo PATH`. Quote paths containing spaces or wildcard characters:
 
 ```sh
-make install-skill
+~/.local/share/git-tools/bin/install-hooks --local --repo "/path/to/my project"
 ```
 
-Install into a custom skill directory:
+## Migrating the Agent Commit Skill
 
-```sh
-SKILLS_DIR=/path/to/skills make install-skill
-```
-
-Remove it later:
-
-```sh
-make uninstall-skill
-```
+The `git-commit-guidance` skill now lives in the `ai-skill-definitions`
+repository. Existing copies keep working. Before installing the catalog,
+move any copy installed by `git-tools` out of the target directory as a
+backup. The catalog installer refuses to overwrite an unmanaged copy.
 
 ## Uninstall
+
+Linked uninstall removes only `core.hooksPath` and `commit.template` values
+that exactly match this checkout in the selected scope. Other values stay
+in place. Missing entries are harmless, and Git write errors stop the command.
+Uninstall linked settings before moving the checkout.
 
 Remove global linked hook and gitmessage configuration:
 
@@ -227,7 +268,14 @@ Remove copied hooks and gitmessage from another repository:
 ~/.local/share/git-tools/bin/git-tools --uninstall --hooks --gitmessage --local --copy --repo /path/to/project
 ```
 
-Copied uninstall only removes files that contain the `git-tools` install marker.
+Copied uninstall removes only regular files with a complete `git-tools`
+install comment. It leaves symlinks, unmanaged files, and directories alone.
+
+For a managed or missing template, uninstall removes every local
+`commit.template` value equal to `.gitmessage` or its absolute path in the
+target worktree. Other values stay in place. If no value matches, the
+template stays in place too. Git configuration errors stop the command
+before it removes the template or hooks.
 
 ## Check Installation
 
@@ -236,8 +284,8 @@ Copied uninstall only removes files that contain the `git-tools` install marker.
 ```
 
 `bin/doctor` prints Git, Python, Gitleaks, `core.hooksPath`,
-`commit.template`, and any local copied hook or template files when run inside a
-Git repository.
+`commit.template`, and the status of copied files. Inside a repository it
+checks the shared hooks directory and the current worktree's `.gitmessage`.
 
 ## Hooks
 
@@ -255,8 +303,10 @@ To use a custom Gitleaks config, set `GITLEAKS_CONFIG`:
 GITLEAKS_CONFIG=/path/to/gitleaks.toml git commit
 ```
 
-The file `config/gitleaks.toml` is provided as a place to keep shared custom
-rules, allowlists, or future Gitleaks configuration.
+The optional [`config/gitleaks.toml`](config/gitleaks.toml) extends the
+built-in Gitleaks rules. Keep `useDefault = true` under `[extend]` when
+adding shared rules or allowlists. The hook only selects this file when
+you point `GITLEAKS_CONFIG` at it.
 
 The pre-commit hook scans only staged changes so commits stay fast and focused.
 To audit existing repository history, run a full Gitleaks scan manually:
@@ -324,9 +374,13 @@ Refs: #123
 Refs: PR #123
 Refs: #123 / PR #456
 Co-authored-by: Name <email@example.com>
+Signed-off-by: Name <email@example.com>
 ```
 
-Footer lines must be 72 characters or shorter.
+Footer lines must be 72 characters or shorter. A sign-off from `git commit -s`
+is optional and does not replace the required body. Consecutive paragraphs at
+the end of the message containing only supported footer lines form one footer
+section, even when Git inserts a blank line before the sign-off.
 
 ### Examples
 
@@ -366,7 +420,7 @@ Run the commit-message validator fixtures:
 make test
 ```
 
-Run all local checks before committing:
+Run all checks locally before committing:
 
 ```sh
 make verify
@@ -382,13 +436,18 @@ Useful targets:
 
 | Target | Description |
 | --- | --- |
+| `make bootstrap` | Install local copies of the hooks and template, run diagnostics, and verify. |
 | `make lint` | Check shell script syntax with `sh -n`. |
 | `make test` | Run the commit-message validator fixtures. |
 | `make test-commit-msg` | Run the commit-message validator fixtures directly. |
 | `make smoke-test` | Check copy install and uninstall flows in a temporary repo. |
-| `make install-skill` | Install the `git-commit-guidance` skill. |
-| `make uninstall-skill` | Remove the `git-commit-guidance` skill. |
 | `make verify` | Run `lint`, `test`, and `smoke-test`. |
+| `make clean` | Explain automatic cleanup. This compatibility target deletes nothing. |
+
+Each smoke test uses `mktemp -d` to create a private directory under
+`$TMPDIR` (default `/tmp`) and isolates Git configuration for the run.
+It removes only its own directory on exit, including on HUP, INT, or TERM.
+Concurrent runs can share the same temporary parent directory.
 
 The Makefile is a thin task runner. Test logic lives in scripts under `bin/`,
 so checks can also be run directly:
@@ -400,11 +459,18 @@ bin/test-smoke
 
 Commit-message fixtures live in `tests/commit-msg/`:
 
-- Put valid examples in `tests/commit-msg/valid/*.txt`.
-- Put invalid examples in `tests/commit-msg/invalid/*.txt`.
-- Put comment-prefix cases in `tests/commit-msg/configured/*.txt`; the test
-  script runs these with isolated Git configuration.
+- Put valid examples in `tests/commit-msg/valid/*.txt`. The runner discovers
+  them automatically.
+- Put invalid examples in `tests/commit-msg/invalid/*.txt`. Add a
+  `check_fixture` call in `bin/test-commit-msg` with the start of the
+  expected error, such as `body is required`.
+- Put comment-prefix cases in `tests/commit-msg/configured/*.txt`. Register
+  each with `valid` or an expected error and the two Git settings to test.
 - Each fixture is a full commit message, not just a subject line.
+
+Invalid cases must exit with status 1 and report the expected validation
+error. The runner prints the validator output on failure and reports missing
+or unregistered cases.
 
 After adding or changing fixtures, run:
 
@@ -420,17 +486,12 @@ High-level layout:
 git-tools/
 |-- assets/       README branding assets
 |-- bin/          CLI entrypoints and test scripts
-|-- config/       Shared Gitleaks configuration placeholder
+|-- config/       Optional Gitleaks configuration with built-in rules
 |-- hooks/        Source hooks for linked and copied installs
 |-- lib/          Python commit message validator
-|-- scripts/      Skill install and uninstall helpers
-|-- skills/       Installable agent guidance
 |-- templates/    Source commit message template
 `-- tests/        Commit-message validator fixtures
 ```
-
-Forgejo Actions CI lives in `.forgejo/workflows/verify.yml` and runs
-`make verify`.
 
 ## Local Hooks Are Guardrails
 

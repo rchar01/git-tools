@@ -5,6 +5,56 @@ All notable changes to `git-tools` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-25
+
+### Changed
+
+- Moved the `git-commit-guidance` skill to the `ai-skill-definitions` catalog.
+  Move any copy installed by `git-tools` outside the target directory before
+  installing the catalog to preserve local edits.
+- Raised the Git requirement to 2.30 for linked uninstall and copied template
+  uninstall. Both use `git config --fixed-value` to match settings exactly.
+
+### Removed
+
+- Removed `make install-skill`, `make uninstall-skill`, and the standalone
+  skill installers.
+- Removed the Forgejo Actions workflow. All checks remain available locally
+  through `make verify`.
+
+### Added
+
+- Added `make bootstrap` to install local copies of the hooks and commit
+  template, run `bin/doctor`, and run `make verify` in order.
+
+### Fixed
+
+- Checked the expected validation error for each negative fixture and
+  reported missing files, unregistered cases, and unexpected errors.
+- Removed all matching local `commit.template` entries before deleting copied
+  files. Copied template uninstall now stops on Git configuration errors.
+- Isolated smoke-test repositories and Git configuration in a private
+  temporary directory per run. Removed wildcard deletion from `make clean`.
+- Warned about conflicting Git comment prefixes on template installation.
+  Rejected leftover `git-tools` template headers while preserving ordinary
+  `#` lines under custom prefixes.
+- Recognized `Signed-off-by:` trailers and validated consecutive footer
+  paragraphs together, including sign-offs separated by a blank line.
+- Required a complete install comment on regular files for copy management.
+  Legacy hook detection now compares the entire file, including its last line.
+- Used Git's common hooks directory for copy installs, uninstalls, and
+  diagnostics in linked worktrees. Checked the effective `core.hooksPath`
+  when warning about redirected hooks.
+- Rejected missing or empty `--repo` paths and preserved spaces and wildcard
+  characters in paths passed through the compatibility wrappers.
+- Quoted the validator path in copied `commit-msg` hooks for checkouts with
+  apostrophes in their names.
+- Limited linked uninstall to exact matches for this checkout and reported
+  errors when Git cannot write the configuration.
+- Enabled the built-in Gitleaks rules in the optional `config/gitleaks.toml`.
+- Checked `.gitmessage` before copying hooks or changing Git settings. Refused
+  unmanaged templates, symlinks, and non-regular files.
+
 ## [1.2.3] - 2026-07-27
 
 ### Fixed

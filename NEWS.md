@@ -2,6 +2,48 @@
 
 This file gives a short, release-oriented view of what changed between versions.
 
+## v2.0.0 - 2026-12-25
+
+### Upgrading from 1.x
+
+- `make install-skill`, `make uninstall-skill`, and the standalone skill
+  scripts have been removed. Manage `git-commit-guidance` through
+  `ai-skill-definitions`. Existing copies still work. Before installing the
+  catalog, move any copy installed by `git-tools` outside the target directory
+  as a backup.
+- Linked uninstall and copied template uninstall now require Git 2.30+.
+  Both remove only matching settings and report Git configuration errors.
+  Copied template uninstall also removes duplicate matches and leaves files
+  in place if a configuration change fails.
+
+### Hooks and installation
+
+- Copy installs preserve custom `.gitmessage` files and symlinks. If the
+  template conflicts, the installer stops before copying hooks.
+- Copy installs and uninstalls preserve symlinked hooks and custom files
+  that merely mention `git-tools`. Legacy hook upgrades require an exact match.
+- Copied hooks now use Git's shared hooks directory in linked worktrees.
+  The installer also warns about inherited `core.hooksPath` settings.
+- The CLI rejects empty `--repo` paths. Both wrappers preserve quoted paths,
+  and copied hooks work when the `git-tools` path contains an apostrophe.
+- Template installs warn when Git may keep the `#` instructions. The commit
+  hook rejects the template header if Git's prefix differs or is unknown.
+- Git sign-offs are optional footers. They no longer count as the required
+  body or interfere with breaking-change checks.
+- Selecting the bundled `config/gitleaks.toml` now keeps Gitleaks' built-in
+  rules enabled.
+
+### Local development
+
+- Run `make bootstrap` in a `git-tools` checkout to install its hooks and
+  template locally, show diagnostics, and run all checks.
+- Run `make verify` locally. Forgejo Actions no longer runs checks on pushes
+  or pull requests.
+- `make test` checks why each invalid message failed and reports missing
+  fixtures and unexpected validator output.
+- Smoke tests isolate Git settings and clean up their own temporary
+  directories. `make clean` now explains cleanup without deleting files.
+
 ## v1.2.3 - 2026-07-27
 
 - Prevented Git-generated verbose diffs from being validated as commit body
