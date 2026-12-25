@@ -1,4 +1,4 @@
-# AGENTS.md
+# Git Tools
 
 ## Agent Toolbox
 
