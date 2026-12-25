@@ -2,10 +2,11 @@ SHELL := /bin/sh
 .DEFAULT_GOAL := help
 
 GIT_TOOLS ?= bin/git-tools
+DOCTOR ?= bin/doctor
 TEST_COMMIT_MSG ?= bin/test-commit-msg
 TEST_SMOKE ?= bin/test-smoke
 
-.PHONY: help check-tools lint test test-commit-msg smoke-test verify clean
+.PHONY: help check-tools bootstrap lint test test-commit-msg smoke-test verify clean
 
 ## Show available commands
 help:
@@ -26,6 +27,12 @@ help:
 check-tools:
 	@command -v git >/dev/null 2>&1 || { echo "git not found" >&2; exit 1; }
 	@command -v python3 >/dev/null 2>&1 || { echo "python3 not found" >&2; exit 1; }
+
+## Install local hooks and .gitmessage, run diagnostics, and verify
+bootstrap: check-tools
+	@"$(GIT_TOOLS)" --install --hooks --gitmessage --local --copy
+	@"$(DOCTOR)"
+	@$(MAKE) verify
 
 ## Check shell script syntax
 lint:
@@ -52,6 +59,6 @@ smoke-test: check-tools
 ## Run all checks used before committing
 verify: lint test smoke-test
 
-## Remove temporary test outputs
+## Explain automatic smoke-test cleanup
 clean:
-	@rm -rf "$${TMPDIR:-/tmp}"/git-tools-smoke-test-*
+	@printf '%s\n' 'Each smoke test removes its own temporary directory on exit.'
