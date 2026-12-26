@@ -1,17 +1,5 @@
 # Git Tools
 
-## Agent Toolbox
-
-Use available specialist tools or subagents when relevant for:
-
-- Codebase exploration and understanding unfamiliar code.
-- Code review, regression checks and identifying missing tests.
-- Running tests, builds, linting and summarizing failures.
-- External research and upstream documentation verification.
-- Dependency selection, version compatibility and migrations.
-- Security and privacy reviews.
-- Drafting commit messages from staged changes.
-
 ## Repo Map
 
 - `bin/git-tools` is the main install/uninstall CLI; `bin/install-hooks` and `bin/uninstall-hooks` are compatibility wrappers.
