@@ -1,0 +1,3 @@
+fix(reports): Allow shared locks for reads and expiry scans
+
+Exclusive locks make report readers wait for the expiry scan to finish.

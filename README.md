@@ -348,8 +348,8 @@ Subject rules:
 - Maximum 50 characters.
 - Must start with a capital letter.
 - Must not end with a period.
-- Must start with one of the recommended imperative verbs configured in the
-  validator.
+- Must start with an imperative verb listed in the
+  [commit template](templates/gitmessage), such as `Allow` or `Discard`.
 
 Body rules:
 

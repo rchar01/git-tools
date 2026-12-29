@@ -81,6 +81,8 @@ check_fixture "$INVALID_DIR/lowercase-subject.txt" "subject must start with a ca
 check_fixture "$INVALID_DIR/malformed-signoff.txt" "footer line 5 must look like 'Signed-off-by:"
 check_fixture "$INVALID_DIR/missing-body.txt" "body is required"
 check_fixture "$INVALID_DIR/near-scissors-marker.txt" "body line 6 is "
+check_fixture "$INVALID_DIR/past-tense-verb.txt" \
+  "subject should start with a recommended imperative verb; got 'allowed'"
 check_fixture "$INVALID_DIR/signoff-missing-bang.txt" "commits with 'BREAKING CHANGE:' footer must include '!'"
 check_fixture "$INVALID_DIR/signoff-only.txt" "body is required"
 check_fixture "$INVALID_DIR/trailing-period.txt" "subject must not end with a period"

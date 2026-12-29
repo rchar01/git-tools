@@ -47,6 +47,7 @@ ALLOWED_TYPES = {
 RECOMMENDED_VERBS = {
     "add",
     "remove",
+    "discard",
     "fix",
     "update",
     "improve",
@@ -57,6 +58,7 @@ RECOMMENDED_VERBS = {
     "revert",
     "bump",
     "pin",
+    "allow",
     "enable",
     "disable",
     "configure",

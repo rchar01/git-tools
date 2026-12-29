@@ -1,0 +1,3 @@
+fix(reports): Allowed concurrent reads
+
+Independent readers should be able to run at the same time.

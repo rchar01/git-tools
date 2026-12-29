@@ -2,6 +2,10 @@
 
 This file gives a short, release-oriented view of what changed between versions.
 
+## v2.0.1 - 2026-12-29
+
+- You can now start commit subjects with `Allow` or `Discard`.
+
 ## v2.0.0 - 2026-12-25
 
 ### Upgrading from 1.x

@@ -53,8 +53,8 @@
 #
 # --------------------------------------------------
 # RECOMMENDED VERBS
-# add remove fix update improve refactor simplify
-# rename migrate revert bump pin enable disable
+# add remove discard fix update improve refactor simplify
+# rename migrate revert bump pin allow enable disable
 # configure provision optimize
 #
 # --------------------------------------------------
