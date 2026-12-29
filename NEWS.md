@@ -2,6 +2,13 @@
 
 This file gives a short, release-oriented view of what changed between versions.
 
+## Unreleased
+
+- Run `bin/git-tools-update ~/Projects` to see updates grouped by branch,
+  target and version. Use `--verbose` for the full inventory or `--apply`
+  to review and refresh eligible copies. Add `--commit` to commit each changed, tracked
+  `.gitmessage` locally. See [Update Copies Across Projects](README.md#update-copies-across-projects).
+
 ## v2.0.1 - 2026-12-29
 
 - You can now start commit subjects with `Allow` or `Discard`.

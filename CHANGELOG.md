@@ -5,6 +5,20 @@ All notable changes to `git-tools` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Added `bin/git-tools-update` to group proposed updates by branch, target
+  and installed version. `--verbose` shows the full inventory. Optional
+  flags refresh version comments and commit tracked template updates.
+- Added `make test-update` to `make verify` for isolated updater tests.
+
+### Fixed
+
+- Copy installs now prepare all selected files before writing them, preserve
+  source permissions and handle worktree names ending in newlines.
+
 ## [2.0.1] - 2026-12-29
 
 ### Changed

@@ -1,0 +1,474 @@
+#!/usr/bin/env python3
+"""Inventory and refresh existing git-tools copies in local repositories."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import stat
+import subprocess
+import sys
+from collections import Counter
+from dataclasses import dataclass, field
+from functools import cache
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+RENDER = ROOT / "lib/git_tools/render-copy"
+SOURCES = {"pre-commit": "hooks/pre-commit", "gitmessage": "templates/gitmessage"}
+HOOKS = ("pre-commit", "commit-msg")
+MARKER = re.compile(
+    rb"^# [Ii]nstalled by git-tools(?: \((\S+)\)|; safe to replace\.)?$", re.MULTILINE
+)
+LEGACY = b"#!/bin/sh\nexec gitleaks git --pre-commit --staged --no-color --verbose --redact\n"
+
+
+def git(repo: Path, *args: str, optional: bool = False) -> bytes:
+    """Run a read-only query. A missing setting/ref is different from a Git error."""
+    result = subprocess.run(
+        ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", repo, *args],
+        capture_output=True,
+    )
+    if optional and result.returncode == 1 and not result.stderr:
+        return b""
+    if result.returncode:
+        message = os.fsdecode(result.stderr).splitlines()
+        raise RuntimeError(message[0] if message else f"git {args[0]} failed")
+    return result.stdout
+
+
+def render(name: str, version: str, source: bytes) -> bytes:
+    return subprocess.check_output(["sh", RENDER, name, version], input=source)
+
+
+def checkout() -> tuple[str, dict[str, bytes]]:
+    version = os.fsdecode(subprocess.check_output(["sh", RENDER, "version"])).strip()
+    files = {
+        name: render(name, version, (ROOT / source).read_bytes())
+        for name, source in SOURCES.items()
+    }
+    files["commit-msg"] = render("commit-msg", version, b"")
+    if any(MARKER.findall(data) != [os.fsencode(version)] for data in files.values()):
+        raise RuntimeError("expected one install comment in each generated copy")
+    return version, files
+
+
+def content(data: bytes) -> bytes:
+    return MARKER.sub(b"# Installed by git-tools", data)
+
+
+@cache
+def previous_copies(name: str) -> set[bytes]:
+    """Verify older content against local history, never running old installers."""
+    known = set()
+    if name in SOURCES:
+        path = SOURCES[name]
+        revisions = git(
+            ROOT, "log", "--format=%H", "--no-show-signature", "--no-renames",
+            "--diff-filter=AM", "HEAD", "--", path,
+        )
+        for revision in revisions.splitlines():
+            source = git(ROOT, "cat-file", "blob", f"{revision.decode()}:{path}")
+            known.add(content(source))  # Before version stamps.
+            known.add(content(render(name, "old", source)))
+    return known
+
+
+def managed(path: Path) -> bytes | None:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(info.st_mode) or info.st_size > 128 * 1024:
+        return None
+    data = path.read_bytes()
+    return data if MARKER.search(data) or data == LEGACY else None
+
+
+def setting(repo: Path, key: str) -> Path | None:
+    value = git(repo, "config", "--null", "--path", "--get", key, optional=True)
+    if not value:
+        return None
+    return repo / os.fsdecode(value[:-1])
+
+
+@dataclass
+class Batch:
+    version: str
+    expected: dict[str, bytes]
+    refresh: bool
+    commit: bool
+
+
+@dataclass
+class Project:
+    path: Path
+    status: str = "SKIP"
+    note: str = ""
+    branch: str = "-"
+    head: bytes = b""
+    hooks: str = "-"
+    template: str = "-"
+    copies: dict[str, bytes] = field(default_factory=dict)
+    targets: list[str] = field(default_factory=list)
+
+    def review(self, reason: str) -> Project:
+        self.status = "REVIEW"
+        self.note = reason
+        return self
+
+
+def stamp(data: bytes | None) -> str:
+    if data is None:
+        return "-"
+    if data == LEGACY:
+        return "legacy"
+    versions = MARKER.findall(data)
+    return os.fsdecode(versions[0]) or "unstamped"
+
+
+def check_worktree(project: Project) -> str:
+    repo = project.path
+    if project.branch == "-":
+        return "detached HEAD"
+    project.head = git(repo, "rev-parse", "--verify", "-q", "HEAD", optional=True).strip()
+    if not project.head:
+        return "no commits"
+    operations = (
+        "index.lock", "config.lock", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD",
+        "rebase-apply", "rebase-merge", "sequencer", "BISECT_LOG",
+    )
+    if any((repo / ".git" / name).exists() for name in operations):
+        return "Git operation in progress"
+    # The installer writes through existing files. A second hard link could
+    # otherwise change a file outside the selected checkout.
+    if "hooks" in project.targets:
+        if any((repo / ".git/hooks" / name).stat().st_nlink != 1 for name in HOOKS):
+            return "hard-linked hook"
+    if "gitmessage" in project.targets:
+        if (repo / ".git/config").is_symlink() or (repo / ".gitmessage").stat().st_nlink != 1:
+            return "linked configuration or template"
+        if git(repo, "ls-files", "-v", "--", ".gitmessage") != b"H .gitmessage\n":
+            return "untracked, conflicted or hidden .gitmessage"
+        if git(repo, "cat-file", "blob", ":.gitmessage") != project.copies["gitmessage"]:
+            return "modified .gitmessage"
+    if status(repo):
+        return "dirty working tree or index"
+    return ""
+
+
+def status(repo: Path) -> bytes:
+    return git(
+        repo, "status", "--porcelain=v1", "-z", "--untracked-files=normal",
+        "--ignore-submodules=none",
+    )
+
+
+def check_commit_hooks(project: Project, hook_path: Path) -> str:
+    # Even `commit --only` lets hooks add paths to Git's temporary index.
+    # Leave repositories with other commit hooks for manual commits.
+    if hook_path not in (project.path / ".git/hooks", ROOT / "hooks"):
+        return "custom core.hooksPath; commit manually"
+    other_hooks = ("prepare-commit-msg", "post-commit", "post-index-change", "reference-transaction")
+    for name in (*HOOKS, *other_hooks):
+        if name in HOOKS and (name in project.copies or hook_path == ROOT / "hooks"):
+            continue
+        if os.access(hook_path / name, os.X_OK):
+            return f"custom {name} hook; commit manually"
+    return ""
+
+
+def inspect(repo: Path, batch: Batch) -> Project | None:
+    project = Project(repo)
+    dotgit = repo / ".git"
+    if repo == ROOT:
+        return Project(repo, note="source checkout")
+    if dotgit.is_symlink() or not dotgit.is_dir():
+        return Project(repo, note="linked worktree or separate Git directory")
+    top = os.fsdecode(git(repo, "rev-parse", "--show-toplevel")).removesuffix("\n")
+    common = repo / os.fsdecode(git(repo, "rev-parse", "--git-common-dir")).removesuffix("\n")
+    if Path(top) != repo or common.resolve() != dotgit:
+        return Project(repo, note="nonstandard worktree")
+
+    hooks = common / "hooks"
+    if hooks.is_symlink():
+        return project.review("symlinked hooks directory")
+    hook_path = setting(repo, "core.hooksPath") or hooks
+    template_path = setting(repo, "commit.template")
+    template = repo / ".gitmessage"
+    pre, msg = (managed(hooks / name) for name in HOOKS)
+    text = managed(template)
+    linked_hooks = hook_path == ROOT / "hooks"
+    linked_template = template_path == ROOT / "templates/gitmessage"
+    if not (pre or msg or text or linked_hooks or linked_template):
+        return None
+
+    branch = git(repo, "symbolic-ref", "-q", "--short", "HEAD", optional=True)
+    project.branch = os.fsdecode(branch).rstrip("\n") or "-"
+    pre_version, msg_version = stamp(pre), stamp(msg)
+    project.hooks = pre_version if pre_version == msg_version else f"{pre_version}/{msg_version}"
+    project.template = stamp(text)
+    if linked_hooks:
+        project.hooks = "linked"
+    if linked_template:
+        project.template = "linked"
+
+    if not linked_hooks and (pre or msg):
+        if hook_path != hooks:
+            return project.review("copied hooks redirected by core.hooksPath")
+        if pre == LEGACY or not pre or not msg:
+            return project.review("legacy or incomplete hook pair")
+        if not all(os.access(hooks / name, os.X_OK) for name in HOOKS):
+            return project.review("non-executable hook")
+        project.copies.update({"pre-commit": pre, "commit-msg": msg})
+    if not linked_template and text:
+        local = git(
+            repo, "config", "--local", "--null", "--get-all", "commit.template", optional=True,
+        )
+        if template_path != template or local != b".gitmessage\0":
+            return project.review("inactive or nonstandard commit.template")
+        project.copies["gitmessage"] = text
+
+    for name, data in project.copies.items():
+        if data == batch.expected[name]:
+            continue
+        installed = content(data)
+        changed = installed != content(batch.expected[name])
+        if changed and installed not in previous_copies(name):
+            return project.review(f"unrecognized {name} content or checkout")
+        if changed or batch.refresh:
+            target = "hooks" if name in HOOKS else "gitmessage"
+            if target not in project.targets:
+                project.targets.append(target)
+    if not project.targets:
+        project.status = "CURRENT" if project.copies else "LINKED"
+        return project
+
+    reason = check_worktree(project)
+    if not reason and batch.commit and "gitmessage" in project.targets:
+        reason = check_commit_hooks(project, hook_path)
+    if reason:
+        return project.review(reason)
+    if "hooks" in project.targets:
+        worktrees = git(repo, "worktree", "list", "--porcelain")
+        if b"\nworktree " in worktrees:
+            project.note = "hooks shared by multiple worktrees"
+    project.status = "READY"
+    return project
+
+
+def inventory(directory: Path, batch: Batch) -> list[Project]:
+    projects = []
+
+    def error(exc: OSError) -> None:
+        projects.append(Project(Path(exc.filename), "ERROR", str(exc)))
+
+    for base, directories, files in os.walk(directory, onerror=error):
+        directories.sort()
+        if ".git" not in directories and ".git" not in files:
+            if "HEAD" in files and "objects" in directories and "refs" in directories:
+                directories.clear()  # Bare repository.
+            continue
+        directories.clear()  # Stop before submodules, build caches and nested clones.
+        repo = Path(base)
+        try:
+            project = inspect(repo, batch)
+            if project:
+                projects.append(project)
+        except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+            projects.append(Project(repo, "ERROR", str(exc)))
+    return projects
+
+
+def display(text: str) -> str:
+    return "".join(c if c.isprintable() else repr(c)[1:-1] for c in text)
+
+
+def project_name(directory: Path, repo: Path) -> str:
+    name = str(repo.relative_to(directory)) if repo != directory else directory.name
+    return repr(name) if "," in name or name.strip() != name else display(name)
+
+
+def update_label(project: Project) -> str:
+    versions = {}
+    if "hooks" in project.targets:
+        versions["hooks"] = project.hooks
+    if "gitmessage" in project.targets:
+        versions[".gitmessage"] = project.template
+    if len(versions) == 2 and project.hooks == project.template:
+        versions = {"hooks + .gitmessage": project.hooks}
+    targets = ", ".join(f"{name} ({version})" for name, version in versions.items())
+    note = f" — {project.note}" if project.note else ""
+    return display(f"[{project.branch}] {targets}{note}")
+
+
+def compact_preview(directory: Path, projects: list[Project]) -> None:
+    for status in ("READY", "REVIEW", "ERROR"):
+        groups: dict[str, list[str]] = {}
+        for project in projects:
+            if project.status != status:
+                continue
+            name = project_name(directory, project.path)
+            if status == "ERROR":
+                print(f"ERROR  {name}: {display(project.note)}")
+                continue
+            label = update_label(project) if status == "READY" else display(project.note)
+            groups.setdefault(label, []).append(name)
+
+        # Wrap between repositories only. Branches, warnings and names stay intact.
+        for label, names in groups.items():
+            line = f"{status:<6} {label}:"
+            for index, name in enumerate(names):
+                separator = ", " if index else " "
+                if len(line) + len(separator) + len(name) > 80:
+                    print(line)
+                    line = f"  {name}"
+                else:
+                    line += separator + name
+            print(line)
+
+
+def detailed_preview(directory: Path, projects: list[Project]) -> None:
+    rows = [("REPOSITORY", "BRANCH", "HOOKS", "TEMPLATE", "UPDATE", "STATUS")]
+    for project in projects:
+        rows.append((
+            project_name(directory, project.path), display(project.branch), display(project.hooks),
+            display(project.template), ",".join(project.targets) or "-",
+            project.status + (f": {display(project.note)}" if project.note else ""),
+        ))
+    widths = [max(map(len, column)) for column in zip(*rows)]
+    for row in rows:
+        print("  ".join(value.ljust(width) for value, width in zip(row, widths)).rstrip())
+
+
+def commit_template(project: Project, expected: bytes) -> str:
+    repo = project.path
+    subprocess.run([
+        "git", "-C", repo, "commit", "--only", "--quiet",
+        "-m", "chore(template): Update the Git commit template",
+        "-m", "Keep the local commit instructions in sync with git-tools.",
+        "--", ".gitmessage",
+    ], check=True)
+    commit, *parents = git(repo, "rev-list", "--parents", "-1", "HEAD").split()
+    paths = git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "HEAD")
+    if (
+        parents != [project.head] or paths != b".gitmessage\0"
+        or git(repo, "cat-file", "blob", "HEAD:.gitmessage") != expected or status(repo)
+    ):
+        raise RuntimeError(f"unexpected commit or working tree; inspect commit {commit.decode()}")
+    return commit[:12].decode()
+
+
+def apply(project: Project, batch: Batch) -> str:
+    repo = project.path
+    # The user may have changed checkouts or edited files during confirmation.
+    if checkout() != (batch.version, batch.expected) or inspect(repo, batch) != project:
+        raise RuntimeError("source or repository changed since preview; scan again")
+    flags = [f"--{target}" for target in project.targets]
+    subprocess.run([
+        "sh", ROOT / "bin/git-tools", "--install", "--local", "--copy", "--repo", repo, *flags,
+    ], stdout=subprocess.DEVNULL, check=True)
+
+    template = "gitmessage" in project.targets
+    if "hooks" in project.targets:
+        for name in HOOKS:
+            path = repo / ".git/hooks" / name
+            if managed(path) != batch.expected[name] or not os.access(path, os.X_OK):
+                raise RuntimeError(f"could not verify {name}")
+    if template and managed(repo / ".gitmessage") != batch.expected["gitmessage"]:
+        raise RuntimeError("could not verify .gitmessage")
+    if (
+        status(repo) != (b" M .gitmessage\0" if template else b"")
+        or git(repo, "rev-parse", "HEAD").strip() != project.head
+        or os.fsdecode(git(repo, "symbolic-ref", "--short", "HEAD")).removesuffix("\n") != project.branch
+    ):
+        raise RuntimeError("unexpected repository changes after install")
+    if batch.commit and template:
+        return commit_template(project, batch.expected["gitmessage"])
+    return ""
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("directory", help="repository or directory of trusted projects to scan")
+    parser.add_argument(
+        "-v", "--verbose", action="store_true",
+        help="show the full inventory with a row for each repository",
+    )
+    parser.add_argument(
+        "--refresh-version", action="store_true",
+        help="include updates that only change version comments",
+    )
+    parser.add_argument("--apply", action="store_true", help="confirm and update READY repositories")
+    parser.add_argument("--commit", action="store_true", help="commit each updated tracked .gitmessage")
+    parser.add_argument("--yes", action="store_true", help="accept the displayed batch without prompting")
+    args = parser.parse_args()
+    if (args.commit or args.yes) and not args.apply:
+        parser.error("--commit and --yes require --apply")
+    if not args.directory or not Path(args.directory).is_dir():
+        parser.error("expected an existing directory")
+    directory = Path(args.directory).resolve()
+
+    # A calling Git hook may export paths that override even an explicit -C.
+    # Keep command-scoped settings such as inherited hooks and signing policy.
+    for key in subprocess.check_output(["git", "rev-parse", "--local-env-vars"]).split():
+        if key not in (b"GIT_CONFIG_COUNT", b"GIT_CONFIG_PARAMETERS"):
+            os.environ.pop(os.fsdecode(key), None)
+    os.environ["GIT_NO_LAZY_FETCH"] = "1"
+    batch = Batch(*checkout(), refresh=args.refresh_version, commit=args.commit)
+    print(f"git-tools {display(batch.version)}  {display(str(directory))}")
+    projects = inventory(directory, batch)
+    if not projects:
+        print("No git-tools installations found.")
+        return 0
+    if args.verbose:
+        detailed_preview(directory, projects)
+    else:
+        compact_preview(directory, projects)
+    ready = [p for p in projects if p.status == "READY"]
+    counts = Counter(p.status for p in projects)
+    statuses = ("READY", "REVIEW", "CURRENT", "LINKED", "SKIP", "ERROR")
+    summary = [
+        f"{key}: {counts[key]}" for key in statuses
+        if key == "READY" or counts[key] or args.verbose
+    ]
+    if args.apply and ready:
+        commits = sum("gitmessage" in p.targets for p in ready) if args.commit else 0
+        summary.append(f"Planned local commits: {commits}")
+    print(" | ".join(summary), flush=True)
+    errors = counts["ERROR"] > 0
+    if not args.apply or not ready:
+        return int(errors)
+
+    if not args.yes:
+        try:
+            answer = input("Proceed? [y/N] ")
+        except EOFError:
+            answer = ""
+        if answer.strip().lower() not in ("y", "yes"):
+            print("Cancelled. No updates made.")
+            return 1
+
+    updated = committed = failed = 0
+    for project in ready:
+        name = project_name(directory, project.path)
+        try:
+            revision = apply(project, batch)
+        except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+            print(f"FAILED {name}: {display(str(exc))}; check local changes", file=sys.stderr)
+            failed += 1
+            continue
+        updated += 1
+        committed += bool(revision)
+        print(f"UPDATED {name}" + (f"  commit {revision}" if revision else ""))
+    print(f"Updated: {updated} | Verified commits: {committed} | Failed: {failed}")
+    return int(errors or failed > 0)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+        sys.exit(f"error: {display(str(exc))}")

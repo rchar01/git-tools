@@ -5,8 +5,9 @@ GIT_TOOLS ?= bin/git-tools
 DOCTOR ?= bin/doctor
 TEST_COMMIT_MSG ?= bin/test-commit-msg
 TEST_SMOKE ?= bin/test-smoke
+TEST_UPDATE ?= tests/test_update.py
 
-.PHONY: help check-tools bootstrap lint test test-commit-msg smoke-test verify clean
+.PHONY: help check-tools bootstrap lint test test-commit-msg smoke-test test-update verify clean
 
 ## Show available commands
 help:
@@ -42,6 +43,7 @@ lint:
 	@sh -n bin/doctor
 	@sh -n bin/test-commit-msg
 	@sh -n bin/test-smoke
+	@sh -n lib/git_tools/render-copy
 	@sh -n hooks/pre-commit
 	@sh -n hooks/commit-msg
 
@@ -56,8 +58,12 @@ test-commit-msg: check-tools
 smoke-test: check-tools
 	@$(TEST_SMOKE)
 
+## Check update previews, installs and commits in temporary repositories
+test-update: check-tools
+	@python3 -B "$(TEST_UPDATE)"
+
 ## Run all checks used before committing
-verify: lint test smoke-test
+verify: lint test smoke-test test-update
 
 ## Explain automatic smoke-test cleanup
 clean:

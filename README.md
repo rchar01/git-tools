@@ -26,6 +26,7 @@ when you need to copy managed hooks into a repository's `.git/hooks` directory.
 - Provide a reusable commit message template.
 - Install hooks and gitmessage globally, locally, or by copying into a repo.
 - Target another repository with `--repo PATH` for local installs.
+- Preview and refresh copied files across a directory of repositories.
 - Run local diagnostics, fixture tests, and installer smoke tests.
 
 ## Requirements
@@ -210,6 +211,84 @@ the install. To keep your own `.gitmessage`, omit `--gitmessage`.
 
 The copied `commit-msg` hook still calls the validator from this `git-tools`
 checkout, so moving or deleting the checkout requires reinstalling.
+
+### Update Copies Across Projects
+
+After updating your `git-tools` checkout, scan a directory of trusted local
+projects. You can also pass a single repository. The default is a read-only
+preview:
+
+```sh
+~/.local/share/git-tools/bin/git-tools-update ~/Projects
+```
+
+The preview groups ready projects by branch, target and installed version.
+It groups projects needing review by reason and lists each error separately.
+Current, linked and skipped projects appear in the totals. Use `-v` or
+`--verbose` for the full table with a row per repository.
+
+The first line shows the source version. Versions beside the targets record
+when the files were copied. Different hook versions appear as
+`pre-commit/commit-msg`. The updater ignores changes to the version comment
+unless you pass `--refresh-version`. Use the same options for preview and apply.
+
+| Status | Meaning |
+| --- | --- |
+| `READY` | The listed copies can be refreshed on the displayed branch. |
+| `CURRENT` | The selected copies already match. |
+| `LINKED` | Git uses this checkout directly. |
+| `REVIEW` | Check the reason shown, such as a dirty tree, untracked template, redirected hooks or unrecognized file contents. |
+| `SKIP` | Source checkout, linked worktree or separate Git directory. |
+| `ERROR` | Discovery or a Git query failed. |
+
+Discovery stops at the first repository in each directory tree. It skips
+bare repositories and doesn't follow directory symlinks. Repositories
+without evidence of a `git-tools` installation are omitted. Hooks in a
+main checkout are shared with its linked worktrees.
+
+Choose **one** of these commands. Both show the batch and ask for confirmation
+before updating `READY` repositories. Check the branches before accepting.
+
+```sh
+# Leave changed templates in the working tree for manual review.
+~/.local/share/git-tools/bin/git-tools-update ~/Projects --apply
+
+# Commit each changed, tracked .gitmessage on its current branch.
+~/.local/share/git-tools/bin/git-tools-update ~/Projects --apply --commit
+```
+
+For example, here `api` and `web` receive template commits, `worker` gets
+only new hooks, and `billing` keeps its staged changes:
+
+```text
+git-tools v2.0.1  /home/me/Projects
+READY  [main] .gitmessage (v2.0.0): api, web
+READY  [main] hooks (v2.0.0): worker
+REVIEW dirty working tree or index: billing
+READY: 3 | REVIEW: 1 | CURRENT: 1 | Planned local commits: 2
+Proceed? [y/N] y
+UPDATED api  commit 01568eece679
+UPDATED web  commit c8298b6ef407
+UPDATED worker
+Updated: 3 | Verified commits: 2 | Failed: 0
+```
+
+The updater rechecks each repository and uses the existing copy installer
+only for targets already installed there. It checks older copies against
+the local `git-tools` history. Shallow checkouts may lack the history
+needed to recognize an older file. Review those copies individually.
+
+Hook-only updates create no commit. Commits run the installed hooks and
+honor signing settings. A custom commit hook can stage extra files, so
+`--commit` leaves projects with custom commit hooks or a custom hooks
+directory for review. Use `--apply` alone and commit those changes manually.
+The updater never pushes. `--yes` with `--apply` accepts the whole displayed
+batch without prompting.
+
+Review and skip rows are informational. A scan or update error returns
+a nonzero exit status. Other projects can still succeed. Check the working
+tree and `HEAD` of a failed project before retrying: an install or rejected
+commit can leave local changes in place.
 
 ### Compatibility Wrappers
 
@@ -441,7 +520,8 @@ Useful targets:
 | `make test` | Run the commit-message validator fixtures. |
 | `make test-commit-msg` | Run the commit-message validator fixtures directly. |
 | `make smoke-test` | Check copy install and uninstall flows in a temporary repo. |
-| `make verify` | Run `lint`, `test`, and `smoke-test`. |
+| `make test-update` | Check batch previews, updates and local commits in temporary repositories. |
+| `make verify` | Run `lint`, `test`, `smoke-test` and `test-update`. |
 | `make clean` | Explain automatic cleanup. This compatibility target deletes nothing. |
 
 Each smoke test uses `mktemp -d` to create a private directory under
@@ -449,12 +529,12 @@ Each smoke test uses `mktemp -d` to create a private directory under
 It removes only its own directory on exit, including on HUP, INT, or TERM.
 Concurrent runs can share the same temporary parent directory.
 
-The Makefile is a thin task runner. Test logic lives in scripts under `bin/`,
-so checks can also be run directly:
+The Makefile is a thin task runner. Checks can also be run directly:
 
 ```sh
 bin/test-commit-msg
 bin/test-smoke
+python3 -B tests/test_update.py
 ```
 
 Commit-message fixtures live in `tests/commit-msg/`:
@@ -488,9 +568,9 @@ git-tools/
 |-- bin/          CLI entrypoints and test scripts
 |-- config/       Optional Gitleaks configuration with built-in rules
 |-- hooks/        Source hooks for linked and copied installs
-|-- lib/          Python commit message validator
+|-- lib/          Commit message validator and copy renderer
 |-- templates/    Source commit message template
-`-- tests/        Commit-message validator fixtures
+`-- tests/        Commit-message fixtures and updater tests
 ```
 
 ## Local Hooks Are Guardrails
