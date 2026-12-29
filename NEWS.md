@@ -2,12 +2,17 @@
 
 This file gives a short, release-oriented view of what changed between versions.
 
-## Unreleased
+## v2.1.0 - 2026-12-29
 
-- Run `bin/git-tools-update ~/Projects` to see updates grouped by branch,
-  target and version. Use `--verbose` for the full inventory or `--apply`
-  to review and refresh eligible copies. Add `--commit` to commit each changed, tracked
-  `.gitmessage` locally. See [Update Copies Across Projects](README.md#update-copies-across-projects).
+- Run `bin/git-tools-update ~/Projects` to preview updates to copied hooks
+  and templates across your repositories. The report groups projects by
+  branch, target and installed version. Use `--verbose` for the full list.
+- Use `--apply` to confirm and refresh eligible copies. The updater skips
+  repositories with staged or unstaged changes. Add `--commit` to create
+  local commits for changed, tracked `.gitmessage` files. Nothing is pushed.
+  See [Update Copies Across Projects](README.md#update-copies-across-projects).
+- The updater skips files that differ only in their version comments.
+  Use `--refresh-version` to include them in the batch.
 
 ## v2.0.1 - 2026-12-29
 

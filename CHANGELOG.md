@@ -5,13 +5,16 @@ All notable changes to `git-tools` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.1.0] - 2026-12-29
 
 ### Added
 
-- Added `bin/git-tools-update` to group proposed updates by branch, target
-  and installed version. `--verbose` shows the full inventory. Optional
-  flags refresh version comments and commit tracked template updates.
+- Added `bin/git-tools-update` to preview updates to copied hooks and
+  templates by branch, target and installed version. `--verbose` shows
+  the full inventory.
+- Added `--apply` to confirm and recheck each batch, `--commit` to commit
+  tracked template changes locally, and `--refresh-version` to include
+  changes to version comments alone.
 - Added `make test-update` to `make verify` for isolated updater tests.
 
 ### Fixed
