@@ -241,6 +241,12 @@ unless you pass `--refresh-version`. Use the same options for preview and apply.
 | `SKIP` | Source checkout, linked worktree or separate Git directory. |
 | `ERROR` | Discovery or a Git query failed. |
 
+Hooks-only installs can be `CURRENT` without a `.gitmessage` file. If
+`commit.template` points to a missing `.gitmessage`, the updater reports
+`REVIEW` and leaves the repository untouched. Restore the file or correct
+the setting. Repositories with copied files also show `REVIEW` until the
+first commit, even when the copies match.
+
 Discovery stops at the first repository in each directory tree. It skips
 bare repositories and doesn't follow directory symlinks. Repositories
 without evidence of a `git-tools` installation are omitted. Hooks in a

@@ -133,9 +133,6 @@ def check_worktree(project: Project) -> str:
     repo = project.path
     if project.branch == "-":
         return "detached HEAD"
-    project.head = git(repo, "rev-parse", "--verify", "-q", "HEAD", optional=True).strip()
-    if not project.head:
-        return "no commits"
     operations = (
         "index.lock", "config.lock", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD",
         "rebase-apply", "rebase-merge", "sequencer", "BISECT_LOG",
@@ -242,6 +239,18 @@ def inspect(repo: Path, batch: Batch) -> Project | None:
             target = "hooks" if name in HOOKS else "gitmessage"
             if target not in project.targets:
                 project.targets.append(target)
+
+    # These conditions need attention even when all installed copies match.
+    issues = []
+    if project.copies:
+        project.head = git(repo, "rev-parse", "--verify", "-q", "HEAD", optional=True).strip()
+        if not project.head:
+            issues.append("no commits")
+    if template_path == template and not template.exists():
+        project.template = "missing"
+        issues.append("commit.template points to missing .gitmessage")
+    if issues:
+        return project.review("; ".join(issues))
     if not project.targets:
         project.status = "CURRENT" if project.copies else "LINKED"
         return project

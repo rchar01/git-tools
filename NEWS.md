@@ -2,6 +2,13 @@
 
 This file gives a short, release-oriented view of what changed between versions.
 
+## v2.1.1 - 2026-12-29
+
+- `git-tools-update` now flags copied installs for `REVIEW` before the
+  first commit or when `commit.template` points to a missing `.gitmessage`.
+  `--apply` skips these repositories with or without `--commit`.
+  Hooks-only installs still work without a template.
+
 ## v2.1.0 - 2026-12-29
 
 - Run `bin/git-tools-update ~/Projects` to preview updates to copied hooks

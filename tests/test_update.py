@@ -271,6 +271,40 @@ class UpdateTests(unittest.TestCase):
         for file in (TEMPLATE, PRE_COMMIT, COMMIT_MSG):
             self.assertIn(f"Installed by git-tools ({version})", (repo / file).read_text())
 
+    def test_no_commits_with_matching_hooks(self):
+        repo = self.projects / "fresh"
+        self.init(repo)
+        self.install(repo, "--hooks", "--copy")
+        self.assertIn("REVIEW no commits: fresh", self.update(repo))
+
+        self.git(repo, "config", "commit.template", TEMPLATE)
+        output = self.update(repo)
+        self.assertIn(
+            "REVIEW no commits; commit.template points to missing .gitmessage: fresh", output,
+        )
+        self.assertEqual(output.splitlines()[-1], "READY: 0 | REVIEW: 1")
+
+    def test_linked_install_before_first_commit(self):
+        repo = self.projects / "linked"
+        self.init(repo)
+        self.install(repo, "--hooks")
+        self.assert_status(self.update(repo, "-v"), repo, "LINKED")
+        self.install(repo, "--gitmessage")
+        self.assert_status(self.update(repo, "-v"), repo, "LINKED")
+
+    def test_missing_configured_template_blocks_hook_updates(self):
+        repo = self.project("hooks-only", "--hooks")
+        self.assert_status(self.update(repo, "-v"), repo, "CURRENT")
+        self.git(repo, "config", "commit.template", TEMPLATE)
+        output = self.update(repo)
+        self.assertIn("REVIEW commit.template points to missing .gitmessage: hooks-only", output)
+
+        self.upgrade()
+        before = self.snapshot(repo)
+        output = self.update(repo, "-v", "--apply", "--commit", "--yes")
+        self.assert_status(output, repo, "REVIEW: commit.template points to missing .gitmessage")
+        self.assertEqual(self.snapshot(repo), before)
+
     def test_skip_unsafe_copies(self):
         untracked = self.project("untracked")
         self.install(untracked, "--gitmessage", "--copy")
